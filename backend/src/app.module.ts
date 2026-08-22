@@ -10,9 +10,10 @@ import { MissingReportsModule } from './missing-reports/missing-reports.module';
 import { FoundReportsModule } from './found-reports/found-reports.module';
 import { MatchesModule } from './matches/matches.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
-  imports: [PrismaModule, UsersModule, FamiliesModule, FamilyMembersModule, CentresModule, MissingReportsModule, FoundReportsModule, MatchesModule, NotificationsModule],
+  imports: [PrismaModule, UsersModule, FamiliesModule, FamilyMembersModule, CentresModule, MissingReportsModule, FoundReportsModule, MatchesModule, NotificationsModule, AuthModule],
   controllers: [AppController],
   providers: [AppService],
 })
