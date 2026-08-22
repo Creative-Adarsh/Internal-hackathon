@@ -55,13 +55,125 @@ class CaseRecord {
     required this.status,
     required this.detail,
     this.memberId,
+    this.age,
+    this.gender,
+    this.relationship,
+    this.location,
+    this.latitude,
+    this.longitude,
+    this.lastSeenTime,
+    this.emergencyContact,
+    this.description,
+    this.reporterName,
+    this.photoUrl,
+    this.isMyReport = false,
+    this.createdAt,
   });
 
   final String id;
   final String name;
-  final String status;
+  final String status; // 'missing', 'found', 'reunited', 'under_review'
   final String detail;
   final String? memberId;
+  final String? age;
+  final String? gender;
+  final String? relationship;
+  final String? location;
+  final double? latitude;
+  final double? longitude;
+  final String? lastSeenTime;
+  final String? emergencyContact;
+  final String? description;
+  final String? reporterName;
+  final String? photoUrl;
+  final bool isMyReport;
+  final DateTime? createdAt;
+
+  CaseRecord copyWith({
+    String? id,
+    String? name,
+    String? status,
+    String? detail,
+    String? memberId,
+    String? age,
+    String? gender,
+    String? relationship,
+    String? location,
+    double? latitude,
+    double? longitude,
+    String? lastSeenTime,
+    String? emergencyContact,
+    String? description,
+    String? reporterName,
+    String? photoUrl,
+    bool? isMyReport,
+    DateTime? createdAt,
+  }) {
+    return CaseRecord(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      status: status ?? this.status,
+      detail: detail ?? this.detail,
+      memberId: memberId ?? this.memberId,
+      age: age ?? this.age,
+      gender: gender ?? this.gender,
+      relationship: relationship ?? this.relationship,
+      location: location ?? this.location,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      lastSeenTime: lastSeenTime ?? this.lastSeenTime,
+      emergencyContact: emergencyContact ?? this.emergencyContact,
+      description: description ?? this.description,
+      reporterName: reporterName ?? this.reporterName,
+      photoUrl: photoUrl ?? this.photoUrl,
+      isMyReport: isMyReport ?? this.isMyReport,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'status': status,
+    'detail': detail,
+    'memberId': memberId,
+    'age': age,
+    'gender': gender,
+    'relationship': relationship,
+    'location': location,
+    'latitude': latitude,
+    'longitude': longitude,
+    'lastSeenTime': lastSeenTime,
+    'emergencyContact': emergencyContact,
+    'description': description,
+    'reporterName': reporterName,
+    'photoUrl': photoUrl,
+    'isMyReport': isMyReport,
+    'createdAt': createdAt?.toIso8601String(),
+  };
+
+  factory CaseRecord.fromJson(Map<String, dynamic> json) => CaseRecord(
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    status: json['status'] as String? ?? 'missing',
+    detail: json['detail'] as String? ?? '',
+    memberId: json['memberId'] as String?,
+    age: json['age'] as String?,
+    gender: json['gender'] as String?,
+    relationship: json['relationship'] as String?,
+    location: json['location'] as String?,
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
+    lastSeenTime: json['lastSeenTime'] as String?,
+    emergencyContact: json['emergencyContact'] as String?,
+    description: json['description'] as String?,
+    reporterName: json['reporterName'] as String?,
+    photoUrl: json['photoUrl'] as String?,
+    isMyReport: json['isMyReport'] as bool? ?? false,
+    createdAt: json['createdAt'] != null
+        ? DateTime.tryParse(json['createdAt'] as String)
+        : null,
+  );
 }
 
 class HelpCentre {

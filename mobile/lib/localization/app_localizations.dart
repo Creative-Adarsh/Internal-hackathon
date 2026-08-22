@@ -398,6 +398,20 @@ const _en = <String, String>{
   'nearestCentre': 'Nearest Lost & Found Centre',
   'getDirections': 'Get Directions',
   'callCentre': 'Call Centre',
+  'caseDetails': 'Case Details',
+  'caseIdLabel': 'Case ID',
+  'caseStatus': 'Status',
+  'markAsReunited': 'Mark as Reunited',
+  'caseReunitedSuccess': 'Case marked as reunited successfully!',
+  'caseShared': 'Case details copied to clipboard!',
+  'shareCase': 'Share Case',
+  'reporterDetails': 'Reporter & Emergency Contact',
+  'personDetails': 'Person Details',
+  'caseLocationMap': 'Location Map',
+  'getDirectionsToLocation': 'Get Directions',
+  'callContact': 'Call Contact',
+  'under_review': 'Under Review',
+  'searchCasesHint': 'Search by name, case ID, or location...',
 };
 
 const _hi = <String, String>{
@@ -673,6 +687,20 @@ const _hi = <String, String>{
   'nearestCentre': 'निकटतम खोया-पाया केंद्र',
   'getDirections': 'दिशा-निर्देश प्राप्त करें',
   'callCentre': 'केंद्र पर कॉल करें',
+  'caseDetails': 'केस विवरण',
+  'caseIdLabel': 'केस आईडी',
+  'caseStatus': 'स्थिति',
+  'markAsReunited': 'पुनर्मिलन चिह्नित करें',
+  'caseReunitedSuccess': 'केस सफलतापूर्वक पुनर्मिलन चिह्नित किया गया!',
+  'caseShared': 'केस विवरण क्लिपबोर्ड पर कॉपी किया गया!',
+  'shareCase': 'केस साझा करें',
+  'reporterDetails': 'रिपोर्टर एवं आपातकालीन संपर्क',
+  'personDetails': 'व्यक्ति विवरण',
+  'caseLocationMap': 'स्थान नक्शा',
+  'getDirectionsToLocation': 'दिशा-निर्देश प्राप्त करें',
+  'callContact': 'कॉल करें',
+  'under_review': 'समीक्षाधीन',
+  'searchCasesHint': 'नाम, केस आईडी या स्थान से खोजें...',
 };
 
 const _mr = <String, String>{
@@ -946,6 +974,20 @@ const _mr = <String, String>{
   'nearestCentre': 'जवळचे हरवले-सापडले केंद्र',
   'getDirections': 'दिशा मिळवा',
   'callCentre': 'केंद्राला कॉल करा',
+  'caseDetails': 'केस तपशील',
+  'caseIdLabel': 'केस आयडी',
+  'caseStatus': 'स्थिती',
+  'markAsReunited': 'पुनर्मिलन चिन्हांकित करा',
+  'caseReunitedSuccess': 'केस यशस्वीरित्या पुनर्मिलन चिन्हांकित केला!',
+  'caseShared': 'केस तपशील क्लिपबोर्डवर कॉपी केला!',
+  'shareCase': 'केस शेअर करा',
+  'reporterDetails': 'रिपोर्टर आणि आपत्कालीन संपर्क',
+  'personDetails': 'व्यक्ती तपशील',
+  'caseLocationMap': 'स्थान नकाशा',
+  'getDirectionsToLocation': 'दिशा मिळवा',
+  'callContact': 'कॉल करा',
+  'under_review': 'पुनरावलोकनाधीन',
+  'searchCasesHint': 'नाव, केस आयडी किंवा स्थानानुसार शोधा...',
 };
 
 const _bn = <String, String>{
@@ -1218,6 +1260,20 @@ const _bn = <String, String>{
   'nearestCentre': 'নিকটতম নিখোঁজ ও প্রাপ্ত কেন্দ্র',
   'getDirections': 'দিকনির্দেশ পান',
   'callCentre': 'কেন্দ্রে কল করুন',
+  'caseDetails': 'কেস বিবরণ',
+  'caseIdLabel': 'কেস আইডি',
+  'caseStatus': 'অবস্থা',
+  'markAsReunited': 'পুনর্মিলন চিহ্নিত করুন',
+  'caseReunitedSuccess': 'কেস সফলভাবে পুনর্মিলিত চিহ্নিত করা হয়েছে!',
+  'caseShared': 'কেসের বিবরণ ক্লিপবোর্ডে কপি করা হয়েছে!',
+  'shareCase': 'কেস শেয়ার করুন',
+  'reporterDetails': 'রিপোর্টার ও জরুরি যোগাযোগ',
+  'personDetails': 'ব্যক্তির বিবরণ',
+  'caseLocationMap': 'অবস্থান মানচিত্র',
+  'getDirectionsToLocation': 'দিকনির্দেশ পান',
+  'callContact': 'কল করুন',
+  'under_review': 'পর্যালোচনাধীন',
+  'searchCasesHint': 'নাম, কেস আইডি বা অবস্থান দিয়ে অনুসন্ধান করুন...',
 };
 
 const _translations = <String, Map<String, String>>{

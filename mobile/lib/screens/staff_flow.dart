@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/case_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
@@ -84,8 +85,12 @@ class ReunificationScreen extends StatelessWidget {
           const SizedBox(height: 24),
           PrimaryButton(
             label: 'markCaseResolved',
-            onPressed: () =>
-                openScreen(context, CaseResolvedScreen(caseRecord: caseRecord)),
+            onPressed: () {
+              if (caseRecord != null) {
+                CaseService.instance.updateCaseStatus(caseRecord!.id, 'reunited');
+              }
+              openScreen(context, CaseResolvedScreen(caseRecord: caseRecord));
+            },
           ),
         ],
       ],
