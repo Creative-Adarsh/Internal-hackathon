@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../models/app_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'onboarding.dart';
@@ -638,14 +640,7 @@ class CasesContent extends StatelessWidget {
                 'KC-2026-08341',
                 style: TextStyle(color: AppColors.muted, fontSize: 11),
               ),
-              const SizedBox(height: 18),
-              const LinearProgressIndicator(
-                value: .65,
-                backgroundColor: AppColors.orangeSoft,
-                color: AppColors.orange,
-                borderRadius: BorderRadius.all(Radius.circular(10)),
-              ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 12),
               const Text(
                 'Team is comparing possible matches',
                 style: TextStyle(color: AppColors.muted, fontSize: 11),
@@ -758,70 +753,101 @@ class MapContent extends StatelessWidget {
 
 void _noop() {}
 
-class MapCanvas extends StatelessWidget {
-  const MapCanvas({super.key, this.height = 320, this.onTap});
+class MapCanvas extends StatefulWidget {
+  const MapCanvas({super.key, this.height = 320, this.onPositionSelected});
 
   final double height;
-  final VoidCallback? onTap;
+  final ValueChanged<LatLng>? onPositionSelected;
+
+  @override
+  State<MapCanvas> createState() => _MapCanvasState();
+}
+
+class _MapCanvasState extends State<MapCanvas> {
+  static const _tileUrl = String.fromEnvironment(
+    'OSM_TILE_URL',
+    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  );
+  static const _prayagraj = LatLng(25.4358, 81.8463);
+  static const _helpCentre = LatLng(25.4328, 81.8498);
+  static const _meetingPoint = LatLng(25.4386, 81.8429);
+
+  LatLng? selectedPoint;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: height,
-        width: double.infinity,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: AppColors.map,
-          borderRadius: BorderRadius.circular(22),
+    final markers = <Marker>[
+      const Marker(
+        point: _prayagraj,
+        width: 46,
+        height: 46,
+        child: _MapMarker(
+          icon: Icons.person_pin_circle_rounded,
+          color: AppColors.orange,
         ),
-        child: Stack(
+      ),
+      const Marker(
+        point: _helpCentre,
+        width: 46,
+        height: 46,
+        child: _MapMarker(
+          icon: Icons.local_hospital_rounded,
+          color: AppColors.green,
+        ),
+      ),
+      const Marker(
+        point: _meetingPoint,
+        width: 46,
+        height: 46,
+        child: _MapMarker(icon: Icons.groups_rounded, color: AppColors.navy),
+      ),
+      if (selectedPoint != null)
+        Marker(
+          point: selectedPoint!,
+          width: 52,
+          height: 52,
+          child: const _MapMarker(
+            icon: Icons.location_on_rounded,
+            color: AppColors.red,
+          ),
+        ),
+    ];
+
+    return SizedBox(
+      height: widget.height,
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: FlutterMap(
+          options: MapOptions(
+            initialCenter: _prayagraj,
+            initialZoom: 15.2,
+            minZoom: 4,
+            maxZoom: 19,
+            onTap: (_, point) {
+              setState(() => selectedPoint = point);
+              widget.onPositionSelected?.call(point);
+            },
+          ),
           children: [
-            for (final road in const [
-              (top: 60.0, left: -10.0, angle: .09),
-              (top: 125.0, left: 25.0, angle: -.13),
-              (top: 205.0, left: -18.0, angle: .08),
-              (top: 285.0, left: 36.0, angle: -.1),
-            ])
-              Positioned(
-                top: road.top,
-                left: road.left,
-                child: Transform.rotate(
-                  angle: road.angle,
-                  child: Container(
-                    width: 360,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
-              ),
-            const Positioned(
-              left: 150,
-              top: 135,
-              child: _MapMarker(
-                icon: Icons.person_pin_circle_rounded,
-                color: AppColors.orange,
-              ),
+            TileLayer(
+              urlTemplate: _tileUrl,
+              userAgentPackageName: 'org.kumbhconnect.mobile',
+              maxNativeZoom: 19,
             ),
-            const Positioned(
-              right: 42,
-              top: 48,
-              child: _MapMarker(
-                icon: Icons.local_hospital_rounded,
-                color: AppColors.green,
+            MarkerLayer(markers: markers),
+            SimpleAttributionWidget(
+              source: const Text(
+                '© OpenStreetMap contributors',
+                style: TextStyle(fontSize: 10, color: AppColors.navy),
               ),
-            ),
-            const Positioned(
-              left: 50,
-              bottom: 46,
-              child: _MapMarker(
-                icon: Icons.groups_rounded,
-                color: AppColors.navy,
-              ),
+              onTap: () {
+                launchUrl(
+                  Uri.parse('https://www.openstreetmap.org/copyright'),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              backgroundColor: const Color(0xEFFFFFFF),
             ),
           ],
         ),
