@@ -10,6 +10,7 @@ import 'package:mobile/screens/sangam_splash.dart';
 import 'package:mobile/services/case_service.dart';
 import 'package:mobile/services/profile_services.dart';
 import 'package:mobile/widgets/app_widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MemoryLocaleStore implements LocaleStore {
   String? languageCode;
@@ -74,6 +75,10 @@ Future<void> reachRoleSelection(
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('all supported-language catalogs contain the same keys', () {
     expect(AppLocalizations.catalogsAreComplete, isTrue);
   });
@@ -541,7 +546,8 @@ void main() {
 
       // Submit case dynamically
       await CaseService.instance.addCase(liveReport);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
       // Verify case appears dynamically in My Reports
       expect(find.text('Ananya Verma'), findsOneWidget);
