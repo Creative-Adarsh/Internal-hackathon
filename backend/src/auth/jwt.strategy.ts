@@ -4,13 +4,18 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-    constructor() {
-        super({
-            jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-            secretOrKey: process.env.JWT_SECRET || 'dev_secret_change_me',
-        });
-    }
-    validate(payload: any) {
-        return { userId: payload.sub, role: payload.role, phone: payload.phone };
-    }
+  constructor() {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      secretOrKey: process.env.JWT_SECRET || 'dev_secret_change_me',
+    });
+  }
+  validate(payload: any) {
+    return {
+      userId: payload.sub,
+      role: payload.role,
+      email: payload.email,
+      phone: payload.phone,
+    };
+  }
 }

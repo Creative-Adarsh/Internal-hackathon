@@ -1,26 +1,38 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateCentreDto } from './dto/create-centre.dto';
 import { UpdateCentreDto } from './dto/update-centre.dto';
 
 @Injectable()
 export class CentresService {
-  create(createCentreDto: CreateCentreDto) {
-    return 'This action adds a new centre';
+  constructor(private prisma: PrismaService) {}
+
+  create(dto: CreateCentreDto) {
+    return this.prisma.lost_found_centres.create({ data: dto as any });
   }
 
   findAll() {
-    return `This action returns all centres`;
+    return this.prisma.lost_found_centres.findMany({
+      orderBy: { name: 'asc' },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} centre`;
+  async findOne(id: string) {
+    const item = await this.prisma.lost_found_centres.findUnique({
+      where: { id },
+    });
+    if (!item) throw new NotFoundException('Centre not found');
+    return item;
   }
 
-  update(id: number, updateCentreDto: UpdateCentreDto) {
-    return `This action updates a #${id} centre`;
+  update(id: string, dto: UpdateCentreDto) {
+    return this.prisma.lost_found_centres.update({
+      where: { id },
+      data: dto as any,
+    });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} centre`;
+  remove(id: string) {
+    return this.prisma.lost_found_centres.delete({ where: { id } });
   }
 }

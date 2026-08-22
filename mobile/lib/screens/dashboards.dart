@@ -10,11 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
 import '../services/profile_services.dart';
+import '../services/report_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'onboarding.dart';
 import 'profile_flow.dart';
 import 'report_flow.dart';
+import 'package:provider/provider.dart';
 
 class MapPoint {
   const MapPoint({
@@ -179,12 +181,42 @@ class IndividualDashboard extends StatefulWidget {
 
 class _IndividualDashboardState extends State<IndividualDashboard> {
   int index = 0;
+  List<CaseRecord> _fetchedCases = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCases();
+  }
+
+  Future<void> _loadCases() async {
+    final reportService = context.read<ReportService>();
+    final missing = await reportService.fetchMissingReports();
+    final List<CaseRecord> records = [];
+    for (var report in missing) {
+      records.add(CaseRecord(
+        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+        name: report['person_name']?.toString() ?? 'Unknown',
+        status: report['status']?.toString() ?? 'pending',
+        detail: report['description']?.toString() ?? '',
+      ));
+    }
+    if (mounted) {
+      setState(() {
+        _fetchedCases = records;
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       const _IndividualHome(),
-      CasesContent(title: 'myReports', records: widget.cases),
+      _isLoading 
+          ? const Center(child: CircularProgressIndicator()) 
+          : CasesContent(title: 'myReports', records: _fetchedCases),
       const MapContent(title: 'nearbyHelpCentres'),
       const ProfileContent(roleKey: 'individualProfile'),
     ];
@@ -274,12 +306,51 @@ class StaffDashboard extends StatefulWidget {
 
 class _StaffDashboardState extends State<StaffDashboard> {
   int index = 1;
+  List<CaseRecord> _allCases = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCases();
+  }
+
+  Future<void> _loadCases() async {
+    final reportService = context.read<ReportService>();
+    final missing = await reportService.fetchMissingReports();
+    final found = await reportService.fetchFoundReports();
+    
+    final List<CaseRecord> records = [];
+    for (var report in missing) {
+      records.add(CaseRecord(
+        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+        name: report['person_name']?.toString() ?? 'Unknown',
+        status: report['status']?.toString() ?? 'pending',
+        detail: report['description']?.toString() ?? '',
+      ));
+    }
+    for (var report in found) {
+      records.add(CaseRecord(
+        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+        name: report['person_name']?.toString() ?? 'Unknown',
+        status: report['status']?.toString() ?? 'pending',
+        detail: report['description']?.toString() ?? '',
+      ));
+    }
+
+    if (mounted) {
+      setState(() {
+        _allCases = records;
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _StaffHome(records: widget.cases),
-      _StaffHome(records: widget.cases),
+      _isLoading ? const Center(child: CircularProgressIndicator()) : _StaffHome(records: _allCases),
+      _isLoading ? const Center(child: CircularProgressIndicator()) : _StaffHome(records: _allCases),
       MapContent(title: 'caseMap', points: widget.mapPoints),
       const ProfileContent(roleKey: 'departmentAccount'),
     ];

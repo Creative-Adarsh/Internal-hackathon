@@ -1,26 +1,32 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
-import { UpdateNotificationDto } from './dto/update-notification.dto';
 
 @Injectable()
 export class NotificationsService {
-  create(createNotificationDto: CreateNotificationDto) {
-    return 'This action adds a new notification';
+  constructor(private prisma: PrismaService) {}
+
+  create(dto: CreateNotificationDto) {
+    return this.prisma.notifications.create({ data: dto as any });
   }
 
-  findAll() {
-    return `This action returns all notifications`;
+  findAllForUser(userId: string) {
+    return this.prisma.notifications.findMany({
+      where: { user_id: userId },
+      orderBy: { created_at: 'desc' },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} notification`;
+  async markRead(id: string) {
+    const item = await this.prisma.notifications.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException('Notification not found');
+    return this.prisma.notifications.update({
+      where: { id },
+      data: { is_read: true },
+    });
   }
 
-  update(id: number, updateNotificationDto: UpdateNotificationDto) {
-    return `This action updates a #${id} notification`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} notification`;
+  remove(id: string) {
+    return this.prisma.notifications.delete({ where: { id } });
   }
 }

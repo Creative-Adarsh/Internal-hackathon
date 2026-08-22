@@ -5,6 +5,8 @@ import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
+import '../services/report_service.dart';
+import 'package:provider/provider.dart';
 
 class MissingReportDraft {
   MissingReportDraft({
@@ -198,7 +200,7 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
   }
 }
 
-class ReviewReportScreen extends StatelessWidget {
+class ReviewReportScreen extends StatefulWidget {
   const ReviewReportScreen({
     required this.draft,
     required this.isFamily,
@@ -206,6 +208,33 @@ class ReviewReportScreen extends StatelessWidget {
   });
   final MissingReportDraft draft;
   final bool isFamily;
+
+  @override
+  State<ReviewReportScreen> createState() => _ReviewReportScreenState();
+}
+
+class _ReviewReportScreenState extends State<ReviewReportScreen> {
+  void _submit() async {
+    final reportService = context.read<ReportService>();
+    final success = await reportService.createMissingReport(
+      name: widget.draft.name,
+      age: widget.draft.age,
+      description: widget.draft.description,
+      lastSeenTime: widget.draft.lastSeenTime,
+      location: widget.draft.location,
+    );
+
+    if (success && mounted) {
+      openScreen(
+        context,
+        CaseCreatedScreen(draft: widget.draft, isFamily: widget.isFamily),
+      );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tr('reportSubmissionFailed') ?? 'Failed to submit')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => KumbhPage(
@@ -221,24 +250,24 @@ class ReviewReportScreen extends StatelessWidget {
         SurfaceCard(
           child: Column(
             children: [
-              _ReviewRow(labelKey: 'fullName', value: draft.name),
+              _ReviewRow(labelKey: 'fullName', value: widget.draft.name),
               const Divider(height: 26),
               _ReviewRow(
                 labelKey: 'age',
-                value: draft.age.isEmpty
+                value: widget.draft.age.isEmpty
                     ? context.l10n.tr('notProvided')
-                    : draft.age,
+                    : widget.draft.age,
               ),
               const Divider(height: 26),
-              _ReviewRow(labelKey: 'lastSeenLocation', value: draft.location),
+              _ReviewRow(labelKey: 'lastSeenLocation', value: widget.draft.location),
               const Divider(height: 26),
-              _ReviewRow(labelKey: 'lastSeenTime', value: draft.lastSeenTime),
+              _ReviewRow(labelKey: 'lastSeenTime', value: widget.draft.lastSeenTime),
               const Divider(height: 26),
               _ReviewRow(
                 labelKey: 'identifyingDetails',
-                value: draft.description.isEmpty
+                value: widget.draft.description.isEmpty
                     ? context.l10n.tr('notProvided')
-                    : draft.description,
+                    : widget.draft.description,
               ),
             ],
           ),
@@ -252,10 +281,7 @@ class ReviewReportScreen extends StatelessWidget {
         PrimaryButton(
           label: 'submitMissingReport',
           icon: Icons.campaign_rounded,
-          onPressed: () => openScreen(
-            context,
-            CaseCreatedScreen(draft: draft, isFamily: isFamily),
-          ),
+          onPressed: context.watch<ReportService>().isLoading ? null : _submit,
         ),
         const SizedBox(height: 10),
         SecondaryButton(
@@ -408,7 +434,7 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  void _submit() async {
     if (name.text.trim().isEmpty || location == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.tr('completeFoundRequiredFields'))),
@@ -416,18 +442,33 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
       return;
     }
     final point = location!;
-    final draft = MissingReportDraft(
+    final locationString = '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+    
+    final reportService = context.read<ReportService>();
+    final success = await reportService.createFoundReport(
       name: name.text.trim(),
       age: age.text.trim(),
       description: details.text.trim(),
-      lastSeenTime: TimeOfDay.now().format(context),
-      location:
-          '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+      location: locationString,
     );
-    openScreen(
-      context,
-      CaseCreatedScreen(draft: draft, isFamily: false, foundReport: true),
-    );
+
+    if (success && mounted) {
+      final draft = MissingReportDraft(
+        name: name.text.trim(),
+        age: age.text.trim(),
+        description: details.text.trim(),
+        lastSeenTime: TimeOfDay.now().format(context),
+        location: locationString,
+      );
+      openScreen(
+        context,
+        CaseCreatedScreen(draft: draft, isFamily: false, foundReport: true),
+      );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Failed to submit report')),
+      );
+    }
   }
 
   @override
@@ -480,7 +521,7 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 28),
-        PrimaryButton(label: 'submitFoundReport', onPressed: _submit),
+        PrimaryButton(label: 'submitFoundReport', onPressed: context.watch<ReportService>().isLoading ? null : _submit),
       ],
     ),
   );

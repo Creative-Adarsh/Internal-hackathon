@@ -1,7 +1,12 @@
-import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from './mail.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RequestOtpDto } from './dto/request-otp.dto';
@@ -9,91 +14,118 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 
 @Injectable()
 export class AuthService {
-    constructor(private prisma: PrismaService, private jwt: JwtService) { }
+  constructor(
+    private prisma: PrismaService,
+    private jwt: JwtService,
+    private mail: MailService,
+  ) {}
 
-    async register(dto: RegisterDto) {
-        const exists = await this.prisma.users.findFirst({ where: { phone: dto.phone } });
-        if (exists) throw new ConflictException('Phone already registered');
+  async register(dto: RegisterDto) {
+    const email = dto.email.toLowerCase().trim();
+    const exists = await this.prisma.users.findFirst({ where: { email } });
+    if (exists) throw new ConflictException('Email already registered');
 
-        const password_hash = await bcrypt.hash(dto.password, 10);
-        const role = dto.role ?? 'individual';
+    const password_hash = await bcrypt.hash(dto.password, 10);
+    const role = dto.role ?? 'individual';
 
-        const user = await this.prisma.users.create({
-            data: {
-                full_name: dto.full_name,
-                phone: dto.phone,
-                email: dto.email,
-                password_hash,
-                role: role as any,
-                is_approved: role === 'individual' || role === 'family_head',
-            },
-        });
-        return this.sign(user);
+    const user = await this.prisma.users.create({
+      data: {
+        full_name: dto.full_name,
+        email,
+        phone: dto.phone,
+        password_hash,
+        role: role as any,
+        is_approved: role === 'individual' || role === 'family_head',
+      },
+    });
+    return this.sign(user);
+  }
+
+  async login(dto: LoginDto) {
+    const email = dto.email.toLowerCase().trim();
+    const user = await this.prisma.users.findFirst({ where: { email } });
+    if (!user || !user.password_hash)
+      throw new UnauthorizedException('Invalid credentials');
+
+    const ok = await bcrypt.compare(dto.password, user.password_hash);
+    if (!ok) throw new UnauthorizedException('Invalid credentials');
+    return this.sign(user);
+  }
+
+  async requestOtp(dto: RequestOtpDto) {
+    const email = dto.email.toLowerCase().trim();
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const code_hash = await bcrypt.hash(code, 10);
+    const expires_at = new Date(Date.now() + 5 * 60 * 1000);
+
+    await this.prisma.otp_codes.create({
+      data: { email, code_hash, expires_at },
+    });
+
+    await this.mail.sendOtp(email, code);
+
+    // In dev (no SMTP configured) return the code so the flow is testable.
+    const devMode = !this.mail.enabled;
+    return {
+      message: devMode ? 'OTP generated (dev mode)' : 'OTP sent to email',
+      ...(devMode ? { dev_otp: code } : {}),
+    };
+  }
+
+  async verifyOtp(dto: VerifyOtpDto) {
+    const email = dto.email.toLowerCase().trim();
+    const otp = await this.prisma.otp_codes.findFirst({
+      where: { email },
+      orderBy: { created_at: 'desc' },
+    });
+    if (!otp) throw new UnauthorizedException('Request an OTP first');
+    if (otp.expires_at < new Date())
+      throw new UnauthorizedException('OTP expired');
+    if (otp.attempts >= 5)
+      throw new UnauthorizedException('Too many attempts');
+
+    const ok = await bcrypt.compare(dto.code, otp.code_hash);
+    if (!ok) {
+      await this.prisma.otp_codes.update({
+        where: { id: otp.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw new UnauthorizedException('Invalid OTP');
     }
 
-    async login(dto: LoginDto) {
-        const user = await this.prisma.users.findFirst({ where: { phone: dto.phone } });
-        if (!user || !user.password_hash) throw new UnauthorizedException('Invalid credentials');
+    await this.prisma.otp_codes.deleteMany({ where: { email } });
 
-        const ok = await bcrypt.compare(dto.password, user.password_hash);
-        if (!ok) throw new UnauthorizedException('Invalid credentials');
-        return this.sign(user);
+    let user = await this.prisma.users.findFirst({ where: { email } });
+    if (!user) {
+      user = await this.prisma.users.create({
+        data: {
+          full_name: dto.full_name ?? 'New User',
+          email,
+          phone: dto.phone,
+          role: (dto.role ?? 'individual') as any,
+          is_approved: true,
+        },
+      });
     }
+    return this.sign(user);
+  }
 
-    async requestOtp(dto: RequestOtpDto) {
-        const code = String(Math.floor(100000 + Math.random() * 900000));
-        const code_hash = await bcrypt.hash(code, 10);
-        const expires_at = new Date(Date.now() + 5 * 60 * 1000);
-
-        await this.prisma.otp_codes.create({
-            data: { phone: dto.phone, code_hash, expires_at },
-        });
-
-        console.log(`[OTP] ${dto.phone} -> ${code}`);
-
-        const devMode = process.env.NODE_ENV !== 'production';
-        return { message: 'OTP sent', ...(devMode ? { dev_otp: code } : {}) };
-    }
-
-    async verifyOtp(dto: VerifyOtpDto) {
-        const otp = await this.prisma.otp_codes.findFirst({
-            where: { phone: dto.phone },
-            orderBy: { created_at: 'desc' },
-        });
-        if (!otp) throw new UnauthorizedException('Request an OTP first');
-        if (otp.expires_at < new Date()) throw new UnauthorizedException('OTP expired');
-        if (otp.attempts >= 5) throw new UnauthorizedException('Too many attempts');
-
-        const ok = await bcrypt.compare(dto.code, otp.code_hash);
-        if (!ok) {
-            await this.prisma.otp_codes.update({
-                where: { id: otp.id },
-                data: { attempts: { increment: 1 } },
-            });
-            throw new UnauthorizedException('Invalid OTP');
-        }
-
-        await this.prisma.otp_codes.deleteMany({ where: { phone: dto.phone } });
-
-        let user = await this.prisma.users.findFirst({ where: { phone: dto.phone } });
-        if (!user) {
-            user = await this.prisma.users.create({
-                data: {
-                    full_name: dto.full_name ?? 'New User',
-                    phone: dto.phone,
-                    role: (dto.role ?? 'individual') as any,
-                    is_approved: true,
-                },
-            });
-        }
-        return this.sign(user);
-    }
-
-    private sign(user: any) {
-        const payload = { sub: user.id, role: user.role, phone: user.phone };
-        return {
-            access_token: this.jwt.sign(payload),
-            user: { id: user.id, full_name: user.full_name, role: user.role, phone: user.phone },
-        };
-    }
+  private sign(user: any) {
+    const payload = {
+      sub: user.id,
+      role: user.role,
+      email: user.email,
+      phone: user.phone,
+    };
+    return {
+      access_token: this.jwt.sign(payload),
+      user: {
+        id: user.id,
+        full_name: user.full_name,
+        role: user.role,
+        email: user.email,
+        phone: user.phone,
+      },
+    };
+  }
 }
