@@ -27,6 +27,8 @@ export class AuthService {
 
     const password_hash = await bcrypt.hash(dto.password, 10);
     const role = dto.role ?? 'individual';
+    const uniquePrefix = role === 'family_head' ? 'FAM' : role === 'lost_found' ? 'STF' : 'IND';
+    const unique_code = `${uniquePrefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
     const user = await this.prisma.users.create({
       data: {
@@ -36,9 +38,24 @@ export class AuthService {
         password_hash,
         role: role as any,
         is_approved: role === 'individual' || role === 'family_head',
+        is_verified: false,
+        unique_code,
       },
     });
-    return this.sign(user);
+
+    if (role === 'family_head') {
+      const family_code = `FGRP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      await this.prisma.families.create({
+        data: {
+          family_name: `${dto.full_name}'s Family`,
+          head_user_id: user.id,
+          family_code,
+        }
+      });
+    }
+
+    await this.requestOtp({ email });
+    return { requires_verification: true, email };
   }
 
   async login(dto: LoginDto) {
@@ -49,6 +66,12 @@ export class AuthService {
 
     const ok = await bcrypt.compare(dto.password, user.password_hash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
+
+    if (!user.is_verified) {
+      await this.requestOtp({ email });
+      return { requires_verification: true, email };
+    }
+
     return this.sign(user);
   }
 
@@ -97,14 +120,36 @@ export class AuthService {
 
     let user = await this.prisma.users.findFirst({ where: { email } });
     if (!user) {
+      const role = dto.role ?? 'individual';
+      const uniquePrefix = role === 'family_head' ? 'FAM' : role === 'lost_found' ? 'STF' : 'IND';
+      const unique_code = `${uniquePrefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
       user = await this.prisma.users.create({
         data: {
           full_name: dto.full_name ?? 'New User',
           email,
           phone: dto.phone,
-          role: (dto.role ?? 'individual') as any,
+          role: role as any,
           is_approved: true,
+          is_verified: true,
+          unique_code,
         },
+      });
+
+      if (role === 'family_head') {
+        const family_code = `FGRP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        await this.prisma.families.create({
+          data: {
+            family_name: `${user.full_name}'s Family`,
+            head_user_id: user.id,
+            family_code,
+          }
+        });
+      }
+    } else {
+      user = await this.prisma.users.update({
+        where: { id: user.id },
+        data: { is_verified: true },
       });
     }
     return this.sign(user);
@@ -116,6 +161,7 @@ export class AuthService {
       role: user.role,
       email: user.email,
       phone: user.phone,
+      unique_code: user.unique_code,
     };
     return {
       access_token: this.jwt.sign(payload),
@@ -125,6 +171,7 @@ export class AuthService {
         role: user.role,
         email: user.email,
         phone: user.phone,
+        unique_code: user.unique_code,
       },
     };
   }

@@ -933,6 +933,8 @@ class _ProfileContentState extends State<ProfileContent> {
     try {
       await _profileStore.clearSession();
       if (!mounted) return;
+      await context.read<AuthService>().logout();
+      if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const SplashScreen()),
         (_) => false,
@@ -982,6 +984,16 @@ class _ProfileContentState extends State<ProfileContent> {
                           context.l10n.tr(widget.roleKey),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
+                        if (context.watch<AuthService>().currentUserUniqueCode != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'ID: ${context.watch<AuthService>().currentUserUniqueCode}',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.orange,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

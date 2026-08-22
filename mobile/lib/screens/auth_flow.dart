@@ -84,9 +84,11 @@ class _FamilyLoginScreenState extends State<FamilyLoginScreen> {
     if (email.isEmpty || password.isEmpty) return;
     
     final authService = context.read<AuthService>();
-    final success = await authService.login(email, password);
-    if (success && mounted) {
+    final result = await authService.login(email, password);
+    if (result == 'success' && mounted) {
       _openDashboard(context, const FamilyDashboard());
+    } else if (result == 'verify' && mounted) {
+      openScreen(context, OtpVerificationScreen(email: email, nextScreen: const FamilyDashboard()));
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Login failed')),
@@ -153,9 +155,11 @@ class _IndividualLoginScreenState extends State<IndividualLoginScreen> {
     if (email.isEmpty || password.isEmpty) return;
     
     final authService = context.read<AuthService>();
-    final success = await authService.login(email, password);
-    if (success && mounted) {
+    final result = await authService.login(email, password);
+    if (result == 'success' && mounted) {
       _openDashboard(context, const IndividualDashboard());
+    } else if (result == 'verify' && mounted) {
+      openScreen(context, OtpVerificationScreen(email: email, nextScreen: const IndividualDashboard()));
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Login failed')),
@@ -222,9 +226,11 @@ class _DepartmentLoginScreenState extends State<DepartmentLoginScreen> {
     if (email.isEmpty || password.isEmpty) return;
     
     final authService = context.read<AuthService>();
-    final success = await authService.login(email, password);
-    if (success && mounted) {
+    final result = await authService.login(email, password);
+    if (result == 'success' && mounted) {
       _openDashboard(context, const StaffDashboard());
+    } else if (result == 'verify' && mounted) {
+      openScreen(context, OtpVerificationScreen(email: email, nextScreen: const StaffDashboard()));
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Login failed')),
@@ -458,15 +464,17 @@ class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
     if (name.isEmpty || email.isEmpty || password.isEmpty) return;
     
     final authService = context.read<AuthService>();
-    final success = await authService.register(
+    final result = await authService.register(
       fullName: name,
       email: email,
       phone: phone,
       password: password,
       role: 'individual',
     );
-    if (success && mounted) {
+    if (result == 'success' && mounted) {
       openScreen(context, const IndividualPersonalDetailsScreen());
+    } else if (result == 'verify' && mounted) {
+      openScreen(context, OtpVerificationScreen(email: email, nextScreen: const IndividualPersonalDetailsScreen()));
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Registration failed')),
@@ -731,5 +739,60 @@ void _openDashboard(BuildContext context, Widget dashboard) {
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => dashboard),
     (_) => false,
+  );
+}
+
+class OtpVerificationScreen extends StatefulWidget {
+  const OtpVerificationScreen({required this.email, required this.nextScreen, super.key});
+  final String email;
+  final Widget nextScreen;
+
+  @override
+  State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
+}
+
+class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
+  final _otpController = TextEditingController();
+
+  @override
+  void dispose() {
+    _otpController.dispose();
+    super.dispose();
+  }
+
+  void _verify() async {
+    final code = _otpController.text.trim();
+    if (code.isEmpty) return;
+    
+    final authService = context.read<AuthService>();
+    final success = await authService.verifyOtp(widget.email, code);
+    if (success && mounted) {
+      if (widget.nextScreen is IndividualPersonalDetailsScreen || widget.nextScreen is FamilyDetailsScreen) {
+        openScreen(context, widget.nextScreen);
+      } else {
+        _openDashboard(context, widget.nextScreen);
+      }
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid OTP')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _SaffronPage(
+    title: 'Verify Email',
+    subtitle: 'We sent a verification code to ${widget.email}',
+    children: [
+      _SaffronField(
+        controller: _otpController,
+        labelKey: 'OTP Code',
+        keyboardType: TextInputType.number,
+      ),
+      PrimaryButton(
+        label: 'Verify',
+        onPressed: context.watch<AuthService>().isLoading ? null : _verify,
+      ),
+    ],
   );
 }
