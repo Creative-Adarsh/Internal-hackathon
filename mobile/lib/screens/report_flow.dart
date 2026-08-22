@@ -40,7 +40,9 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen> {
     super.initState();
     name = TextEditingController(text: widget.isFamily ? 'Sarla Devi' : '');
     age = TextEditingController(text: widget.isFamily ? '67' : '');
-    description = TextEditingController(text: widget.isFamily ? 'Orange saree, brown shawl' : '');
+    description = TextEditingController(
+      text: widget.isFamily ? 'Orange saree, brown shawl' : '',
+    );
   }
 
   @override
@@ -53,7 +55,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen> {
   }
 
   Future<void> chooseTime() async {
-    final selected = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
     if (selected != null && mounted) {
       setState(() => time.text = selected.format(context));
     }
@@ -72,39 +77,97 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen> {
           ),
           const SizedBox(height: 30),
           if (widget.isFamily) ...[
-            const Text('Family member', style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w500)),
+            const Text(
+              'Family member',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             const SizedBox(height: 6),
             DropdownButtonFormField<String>(
               initialValue: 'Sarla Devi',
-              items: const ['Sarla Devi', 'Neha Sharma', 'Rohit Sharma', 'Aman Sharma'].map((person) => DropdownMenuItem(value: person, child: Text(person))).toList(),
+              items:
+                  const [
+                        'Sarla Devi',
+                        'Neha Sharma',
+                        'Rohit Sharma',
+                        'Aman Sharma',
+                      ]
+                      .map(
+                        (person) => DropdownMenuItem(
+                          value: person,
+                          child: Text(person),
+                        ),
+                      )
+                      .toList(),
               onChanged: (value) => name.text = value ?? name.text,
             ),
           ] else
-            LabeledField(label: 'Full name', controller: name, hint: 'Enter missing person’s name', icon: Icons.person_outline_rounded),
+            LabeledField(
+              label: 'Full name',
+              controller: name,
+              hint: 'Enter missing person’s name',
+              icon: Icons.person_outline_rounded,
+            ),
           const SizedBox(height: 15),
-          LabeledField(label: 'Age', controller: age, hint: 'Approximate age', keyboardType: TextInputType.number, icon: Icons.cake_outlined),
+          LabeledField(
+            label: 'Age',
+            controller: age,
+            hint: 'Approximate age',
+            keyboardType: TextInputType.number,
+            icon: Icons.cake_outlined,
+          ),
           const SizedBox(height: 15),
-          const _PhotoUploadCard(label: 'Recent photo', subtitle: 'Tap to add a clear face photo'),
+          const _PhotoUploadCard(
+            label: 'Recent photo',
+            subtitle: 'Tap to add a clear face photo',
+          ),
           const SizedBox(height: 15),
-          LabeledField(label: 'Last seen time', controller: time, hint: 'Select time', readOnly: true, onTap: chooseTime, icon: Icons.schedule_rounded),
+          LabeledField(
+            label: 'Last seen time',
+            controller: time,
+            hint: 'Select time',
+            readOnly: true,
+            onTap: chooseTime,
+            icon: Icons.schedule_rounded,
+          ),
           const SizedBox(height: 15),
-          LabeledField(label: 'Clothing / identifying detail', controller: description, hint: 'Clothes, bag, visible marks…', maxLines: 2),
+          LabeledField(
+            label: 'Clothing / identifying detail',
+            controller: description,
+            hint: 'Clothes, bag, visible marks…',
+            maxLines: 2,
+          ),
           const SizedBox(height: 32),
           PrimaryButton(
             label: 'Continue to location',
             onPressed: () {
               final draft = MissingReportDraft(
-                name: name.text.trim().isEmpty ? 'Unknown person' : name.text.trim(),
+                name: name.text.trim().isEmpty
+                    ? 'Unknown person'
+                    : name.text.trim(),
                 age: age.text.trim(),
                 description: description.text.trim(),
-                lastSeenTime: time.text.trim().isEmpty ? 'Around 10:20 AM' : time.text.trim(),
+                lastSeenTime: time.text.trim().isEmpty
+                    ? 'Around 10:20 AM'
+                    : time.text.trim(),
                 location: 'Sector 7, near Sangam Gate 3',
               );
-              openScreen(context, LastSeenLocationScreen(draft: draft, isFamily: widget.isFamily));
+              openScreen(
+                context,
+                LastSeenLocationScreen(draft: draft, isFamily: widget.isFamily),
+              );
             },
           ),
           const SizedBox(height: 12),
-          const Center(child: Text('You can edit these details before submitting.', style: TextStyle(color: AppColors.muted, fontSize: 11))),
+          const Center(
+            child: Text(
+              'You can edit these details before submitting.',
+              style: TextStyle(color: AppColors.muted, fontSize: 11),
+            ),
+          ),
         ],
       ),
     );
@@ -129,24 +192,51 @@ class _PhotoUploadCardState extends State<_PhotoUploadCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.label, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w500)),
+        Text(
+          widget.label,
+          style: const TextStyle(
+            color: AppColors.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         const SizedBox(height: 6),
         Material(
           color: AppColors.surface,
-          shape: RoundedRectangleBorder(side: const BorderSide(color: AppColors.border), borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColors.border),
+            borderRadius: BorderRadius.circular(14),
+          ),
           child: InkWell(
             onTap: () {
               setState(() => added = true);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo attached for this frontend demo')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Photo attached for this frontend demo'),
+                ),
+              );
             },
             borderRadius: BorderRadius.circular(14),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               child: Row(
                 children: [
-                  Icon(added ? Icons.check_circle_rounded : Icons.add_a_photo_outlined, color: added ? AppColors.green : AppColors.orange),
+                  Icon(
+                    added
+                        ? Icons.check_circle_rounded
+                        : Icons.add_a_photo_outlined,
+                    color: added ? AppColors.green : AppColors.orange,
+                  ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(added ? 'Photo attached' : widget.subtitle, style: TextStyle(fontSize: 13, color: added ? AppColors.ink : AppColors.muted))),
+                  Expanded(
+                    child: Text(
+                      added ? 'Photo attached' : widget.subtitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: added ? AppColors.ink : AppColors.muted,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -158,7 +248,11 @@ class _PhotoUploadCardState extends State<_PhotoUploadCard> {
 }
 
 class LastSeenLocationScreen extends StatefulWidget {
-  const LastSeenLocationScreen({required this.draft, required this.isFamily, super.key});
+  const LastSeenLocationScreen({
+    required this.draft,
+    required this.isFamily,
+    super.key,
+  });
 
   final MissingReportDraft draft;
   final bool isFamily;
@@ -172,7 +266,9 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final location = adjusted ? 'Near Sector 7 Help Centre' : 'Sector 7, near Sangam Gate 3';
+    final location = adjusted
+        ? 'Near Sector 7 Help Centre'
+        : 'Sector 7, near Sangam Gate 3';
     widget.draft.location = location;
     return KumbhPage(
       child: Column(
@@ -184,7 +280,10 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
             badge: const StatusPill('Step 2 of 3'),
           ),
           const SizedBox(height: 30),
-          MapCanvas(height: 320, onTap: () => setState(() => adjusted = !adjusted)),
+          MapCanvas(
+            height: 320,
+            onTap: () => setState(() => adjusted = !adjusted),
+          ),
           const SizedBox(height: 18),
           SurfaceCard(
             child: Row(
@@ -195,18 +294,42 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(location, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      Text(
+                        location,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      Text('Last seen ${widget.draft.lastSeenTime}', style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        'Last seen ${widget.draft.lastSeenTime}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
                   ),
                 ),
-                IconButton(onPressed: () => setState(() => adjusted = !adjusted), icon: const Icon(Icons.edit_location_alt_outlined, color: AppColors.navy)),
+                IconButton(
+                  onPressed: () => setState(() => adjusted = !adjusted),
+                  icon: const Icon(
+                    Icons.edit_location_alt_outlined,
+                    color: AppColors.navy,
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 34),
-          PrimaryButton(label: 'Review report', onPressed: () => openScreen(context, ReviewReportScreen(draft: widget.draft, isFamily: widget.isFamily))),
+          PrimaryButton(
+            label: 'Review report',
+            onPressed: () => openScreen(
+              context,
+              ReviewReportScreen(
+                draft: widget.draft,
+                isFamily: widget.isFamily,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -214,7 +337,11 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
 }
 
 class ReviewReportScreen extends StatelessWidget {
-  const ReviewReportScreen({required this.draft, required this.isFamily, super.key});
+  const ReviewReportScreen({
+    required this.draft,
+    required this.isFamily,
+    super.key,
+  });
 
   final MissingReportDraft draft;
   final bool isFamily;
@@ -225,39 +352,105 @@ class ReviewReportScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BackHeader(title: 'Review your report', subtitle: 'Check these details before alerting the Lost & Found team.', badge: StatusPill('Step 3 of 3')),
+          const BackHeader(
+            title: 'Review your report',
+            subtitle:
+                'Check these details before alerting the Lost & Found team.',
+            badge: StatusPill('Step 3 of 3'),
+          ),
           const SizedBox(height: 28),
           SurfaceCard(
             child: Column(
               children: [
-                Row(children: [
-                  CircleAvatar(radius: 32, backgroundColor: AppColors.orangeSoft, foregroundColor: AppColors.orange, child: Text(draft.name.substring(0, 1), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(draft.name, style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 4), Text(draft.age.isEmpty ? 'Age not provided' : 'Age ${draft.age}', style: Theme.of(context).textTheme.bodySmall)])),
-                  const StatusPill('MISSING'),
-                ]),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 32,
+                      backgroundColor: AppColors.orangeSoft,
+                      foregroundColor: AppColors.orange,
+                      child: Text(
+                        draft.name.substring(0, 1),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            draft.name,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            draft.age.isEmpty
+                                ? 'Age not provided'
+                                : 'Age ${draft.age}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusPill('MISSING'),
+                  ],
+                ),
                 const SizedBox(height: 22),
                 _ReviewRow(label: 'Last seen', value: draft.location),
                 const Divider(height: 26, color: AppColors.border),
                 _ReviewRow(label: 'Time', value: draft.lastSeenTime),
                 const Divider(height: 26, color: AppColors.border),
-                _ReviewRow(label: 'Identifying detail', value: draft.description.isEmpty ? 'Not provided' : draft.description),
+                _ReviewRow(
+                  label: 'Identifying detail',
+                  value: draft.description.isEmpty
+                      ? 'Not provided'
+                      : draft.description,
+                ),
               ],
             ),
           ),
           const SizedBox(height: 18),
           const SurfaceCard(
             color: AppColors.blueSoft,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline_rounded, color: AppColors.navy, size: 20),
-              SizedBox(width: 10),
-              Expanded(child: Text('Submitting immediately shares this case with nearby authorized Lost & Found teams.', style: TextStyle(color: AppColors.navy, fontSize: 12, height: 1.45))),
-            ]),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.navy,
+                  size: 20,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Submitting immediately shares this case with nearby authorized Lost & Found teams.',
+                    style: TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 12,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 30),
-          PrimaryButton(label: 'Submit missing report', icon: Icons.campaign_rounded, onPressed: () => openScreen(context, CaseCreatedScreen(draft: draft, isFamily: isFamily))),
+          PrimaryButton(
+            label: 'Submit missing report',
+            icon: Icons.campaign_rounded,
+            onPressed: () => openScreen(
+              context,
+              CaseCreatedScreen(draft: draft, isFamily: isFamily),
+            ),
+          ),
           const SizedBox(height: 10),
-          SecondaryButton(label: 'Edit details', onPressed: () => Navigator.pop(context)),
+          SecondaryButton(
+            label: 'Edit details',
+            onPressed: () => Navigator.pop(context),
+          ),
         ],
       ),
     );
@@ -272,15 +465,31 @@ class _ReviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 90, child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
-      Expanded(child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-    ]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
   }
 }
 
 class CaseCreatedScreen extends StatelessWidget {
-  const CaseCreatedScreen({required this.draft, required this.isFamily, super.key, this.foundReport = false});
+  const CaseCreatedScreen({
+    required this.draft,
+    required this.isFamily,
+    super.key,
+    this.foundReport = false,
+  });
 
   final MissingReportDraft draft;
   final bool isFamily;
@@ -293,39 +502,107 @@ class CaseCreatedScreen extends StatelessWidget {
       child: Column(
         children: [
           const Spacer(),
-          Container(width: 84, height: 84, decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle), child: const Icon(Icons.check_rounded, color: AppColors.green, size: 34)),
+          Container(
+            width: 84,
+            height: 84,
+            decoration: const BoxDecoration(
+              color: AppColors.greenSoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              color: AppColors.green,
+              size: 34,
+            ),
+          ),
           const SizedBox(height: 26),
-          Text(foundReport ? 'Found report submitted' : 'Report submitted', style: Theme.of(context).textTheme.headlineMedium),
+          Text(
+            foundReport ? 'Found report submitted' : 'Report submitted',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
           const SizedBox(height: 8),
-          Text('Our Lost & Found team can now view this case.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            'Our Lost & Found team can now view this case.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: 32),
           SurfaceCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('CASE ID', style: TextStyle(color: AppColors.muted, fontSize: 10, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 5),
-                  Text(foundReport ? 'FOUND-2026-0441' : 'KC-2026-08341', style: const TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w700)),
-                ])),
-                StatusPill(foundReport ? 'Under review' : 'Active'),
-              ]),
-              const SizedBox(height: 24),
-              Text(foundReport ? 'Found person' : 'Missing person', style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Text(draft.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 20),
-              Text(foundReport ? 'Found near' : 'Last seen', style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Text(draft.location, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'CASE ID',
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            foundReport ? 'FOUND-2026-0441' : 'KC-2026-08341',
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    StatusPill(foundReport ? 'Under review' : 'Active'),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  foundReport ? 'Found person' : 'Missing person',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  draft.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  foundReport ? 'Found near' : 'Last seen',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  draft.location,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
           const Spacer(),
-          PrimaryButton(label: 'Track this case', onPressed: () => openScreen(context, const CasesScreen())),
+          PrimaryButton(
+            label: 'Track this case',
+            onPressed: () => openScreen(context, const CasesScreen()),
+          ),
           const SizedBox(height: 12),
           SecondaryButton(
             label: isFamily ? 'Back to family' : 'Back to dashboard',
             onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => isFamily ? const FamilyDashboard() : const IndividualDashboard()),
+              MaterialPageRoute(
+                builder: (_) => isFamily
+                    ? const FamilyDashboard()
+                    : const IndividualDashboard(),
+              ),
               (_) => false,
             ),
           ),
@@ -362,15 +639,43 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BackHeader(title: 'I found someone', subtitle: 'Share enough information for staff to compare active cases.', badge: StatusPill('FOUND REPORT', color: AppColors.green, background: AppColors.greenSoft)),
+          const BackHeader(
+            title: 'I found someone',
+            subtitle:
+                'Share enough information for staff to compare active cases.',
+            badge: StatusPill(
+              'FOUND REPORT',
+              color: AppColors.green,
+              background: AppColors.greenSoft,
+            ),
+          ),
           const SizedBox(height: 28),
-          const _PhotoUploadCard(label: 'Person photo', subtitle: 'Add a clear photo with permission'),
+          const _PhotoUploadCard(
+            label: 'Person photo',
+            subtitle: 'Add a clear photo with permission',
+          ),
           const SizedBox(height: 15),
-          LabeledField(label: 'Name, if known', controller: name, hint: 'Unknown person', icon: Icons.person_outline_rounded),
+          LabeledField(
+            label: 'Name, if known',
+            controller: name,
+            hint: 'Unknown person',
+            icon: Icons.person_outline_rounded,
+          ),
           const SizedBox(height: 15),
-          LabeledField(label: 'Approximate age', controller: age, hint: 'e.g. 60', keyboardType: TextInputType.number, icon: Icons.cake_outlined),
+          LabeledField(
+            label: 'Approximate age',
+            controller: age,
+            hint: 'e.g. 60',
+            keyboardType: TextInputType.number,
+            icon: Icons.cake_outlined,
+          ),
           const SizedBox(height: 15),
-          LabeledField(label: 'Clothing and identifying details', controller: details, hint: 'Describe clothing, bag, marks…', maxLines: 3),
+          LabeledField(
+            label: 'Clothing and identifying details',
+            controller: details,
+            hint: 'Describe clothing, bag, marks…',
+            maxLines: 3,
+          ),
           const SizedBox(height: 15),
           ActionTile(
             icon: Icons.my_location_rounded,
@@ -385,13 +690,24 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
             label: 'Submit found-person report',
             onPressed: () {
               final draft = MissingReportDraft(
-                name: name.text.trim().isEmpty ? 'Unknown person' : name.text.trim(),
+                name: name.text.trim().isEmpty
+                    ? 'Unknown person'
+                    : name.text.trim(),
                 age: age.text.trim(),
                 description: details.text.trim(),
                 lastSeenTime: 'Just now',
-                location: location == 'Current location not captured' ? 'Sector 8 assistance point' : location,
+                location: location == 'Current location not captured'
+                    ? 'Sector 8 assistance point'
+                    : location,
               );
-              openScreen(context, CaseCreatedScreen(draft: draft, isFamily: false, foundReport: true));
+              openScreen(
+                context,
+                CaseCreatedScreen(
+                  draft: draft,
+                  isFamily: false,
+                  foundReport: true,
+                ),
+              );
             },
           ),
         ],
