@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-Future<T?> openScreen<T>(BuildContext context, Widget screen) => Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => screen));
+Future<T?> openScreen<T>(BuildContext context, Widget screen) =>
+    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => screen));
 
 void replaceWith(BuildContext context, Widget screen) {
-  Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => screen));
+  Navigator.of(
+    context,
+  ).pushReplacement(MaterialPageRoute(builder: (_) => screen));
 }
 
 class KumbhPage extends StatelessWidget {
@@ -32,7 +35,12 @@ class KumbhPage extends StatelessWidget {
       bottomNavigationBar: bottomNavigationBar,
       body: SafeArea(
         top: safeTop,
-        child: scrollable ? SingleChildScrollView(physics: const BouncingScrollPhysics(), child: content) : content,
+        child: scrollable
+            ? SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: content,
+              )
+            : content,
       ),
     );
   }
@@ -55,7 +63,10 @@ class BackHeader extends StatelessWidget {
             IconButton.filledTonal(
               onPressed: () => Navigator.maybePop(context),
               icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              style: IconButton.styleFrom(backgroundColor: AppColors.surface, foregroundColor: AppColors.navy),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.surface,
+                foregroundColor: AppColors.navy,
+              ),
             ),
             const Spacer(),
             ?badge,
@@ -73,7 +84,12 @@ class BackHeader extends StatelessWidget {
 }
 
 class StatusPill extends StatelessWidget {
-  const StatusPill(this.label, {super.key, this.color = AppColors.orange, this.background = AppColors.orangeSoft});
+  const StatusPill(
+    this.label, {
+    super.key,
+    this.color = AppColors.orange,
+    this.background = AppColors.orangeSoft,
+  });
 
   final String label;
   final Color color;
@@ -83,14 +99,29 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
 
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({required this.label, required this.onPressed, super.key, this.icon});
+  const PrimaryButton({
+    required this.label,
+    required this.onPressed,
+    super.key,
+    this.icon,
+  });
 
   final String label;
   final VoidCallback? onPressed;
@@ -106,14 +137,28 @@ class PrimaryButton extends StatelessWidget {
       width: double.infinity,
       height: 52,
       child: icon == null
-          ? FilledButton(onPressed: onPressed, style: buttonStyle, child: Text(label))
-          : FilledButton.icon(onPressed: onPressed, style: buttonStyle, icon: Icon(icon, size: 19), label: Text(label)),
+          ? FilledButton(
+              onPressed: onPressed,
+              style: buttonStyle,
+              child: Text(label),
+            )
+          : FilledButton.icon(
+              onPressed: onPressed,
+              style: buttonStyle,
+              icon: Icon(icon, size: 19),
+              label: Text(label),
+            ),
     );
   }
 }
 
 class SecondaryButton extends StatelessWidget {
-  const SecondaryButton({required this.label, required this.onPressed, super.key, this.danger = false});
+  const SecondaryButton({
+    required this.label,
+    required this.onPressed,
+    super.key,
+    this.danger = false,
+  });
 
   final String label;
   final VoidCallback? onPressed;
@@ -130,7 +175,9 @@ class SecondaryButton extends StatelessWidget {
           foregroundColor: danger ? AppColors.red : AppColors.navy,
           side: const BorderSide(color: AppColors.border),
           backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
         child: Text(label),
@@ -140,7 +187,12 @@ class SecondaryButton extends StatelessWidget {
 }
 
 class SurfaceCard extends StatelessWidget {
-  const SurfaceCard({required this.child, super.key, this.padding = const EdgeInsets.all(16), this.color});
+  const SurfaceCard({
+    required this.child,
+    super.key,
+    this.padding = const EdgeInsets.all(16),
+    this.color,
+  });
 
   final Widget child;
   final EdgeInsets padding;
@@ -154,7 +206,9 @@ class SurfaceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? AppColors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color == null ? AppColors.border : Colors.transparent),
+        border: Border.all(
+          color: color == null ? AppColors.border : Colors.transparent,
+        ),
       ),
       child: child,
     );
@@ -185,7 +239,10 @@ class ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.surface,
-      shape: RoundedRectangleBorder(side: const BorderSide(color: AppColors.border), borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -196,7 +253,10 @@ class ActionTile extends StatelessWidget {
               Container(
                 width: 42,
                 height: 42,
-                decoration: BoxDecoration(color: iconBackground, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: iconBackground,
+                  shape: BoxShape.circle,
+                ),
                 child: Icon(icon, color: iconColor, size: 21),
               ),
               const SizedBox(width: 13),
@@ -204,15 +264,27 @@ class ActionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 14)),
+                    Text(
+                      title,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(fontSize: 14),
+                    ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 3),
-                      Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        subtitle!,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
                   ],
                 ),
               ),
-              trailing ?? const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              trailing ??
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.muted,
+                  ),
             ],
           ),
         ),
@@ -231,7 +303,9 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
         ?trailing,
       ],
     );
@@ -267,7 +341,14 @@ class LabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
@@ -276,7 +357,12 @@ class LabeledField extends StatelessWidget {
           keyboardType: keyboardType,
           maxLines: maxLines,
           obscureText: obscureText,
-          decoration: InputDecoration(hintText: hint, suffixIcon: icon == null ? null : Icon(icon, size: 20, color: AppColors.muted)),
+          decoration: InputDecoration(
+            hintText: hint,
+            suffixIcon: icon == null
+                ? null
+                : Icon(icon, size: 20, color: AppColors.muted),
+          ),
         ),
       ],
     );
@@ -284,7 +370,11 @@ class LabeledField extends StatelessWidget {
 }
 
 class DashboardBottomNav extends StatelessWidget {
-  const DashboardBottomNav({required this.index, required this.onSelected, super.key});
+  const DashboardBottomNav({
+    required this.index,
+    required this.onSelected,
+    super.key,
+  });
 
   final int index;
   final ValueChanged<int> onSelected;
@@ -301,10 +391,26 @@ class DashboardBottomNav extends StatelessWidget {
           height: 68,
           onDestinationSelected: onSelected,
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-            NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'Cases'),
-            NavigationDestination(icon: Icon(Icons.location_on_outlined), selectedIcon: Icon(Icons.location_on_rounded), label: 'Map'),
-            NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profile'),
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.assignment_outlined),
+              selectedIcon: Icon(Icons.assignment_rounded),
+              label: 'Cases',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.location_on_outlined),
+              selectedIcon: Icon(Icons.location_on_rounded),
+              label: 'Map',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
           ],
         ),
       ),

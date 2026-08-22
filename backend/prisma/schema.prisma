@@ -1,0 +1,232 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model case_status_history {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity_type String
+  entity_id   String   @db.Uuid
+  old_status  String?
+  new_status  String
+  changed_by  String?  @db.Uuid
+  note        String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [changed_by], references: [id], onUpdate: NoAction)
+
+  @@index([entity_type, entity_id], map: "idx_history_entity")
+}
+
+model families {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  family_name    String
+  head_user_id   String           @db.Uuid
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime         @default(now()) @db.Timestamptz(6)
+  users          users            @relation(fields: [head_user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  family_members family_members[]
+
+  @@index([head_user_id], map: "idx_families_head")
+}
+
+model family_members {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  family_id       String            @db.Uuid
+  user_id         String?           @db.Uuid
+  full_name       String
+  age             Int?
+  gender          gender_type?      @default(unknown)
+  photo_url       String?
+  phone           String?
+  relationship    String?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  families        families          @relation(fields: [family_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?            @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+  missing_reports missing_reports[]
+
+  @@index([family_id], map: "idx_family_members_family")
+}
+
+model found_reports {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  case_code            String              @unique
+  reporter_user_id     String?             @db.Uuid
+  centre_id            String?             @db.Uuid
+  person_name          String?
+  approx_age           Int?
+  gender               gender_type?        @default(unknown)
+  language             String?
+  clothing_description String?
+  description          String?
+  photo_url            String?
+  found_latitude       Float?
+  found_longitude      Float?
+  found_location_name  String?
+  found_time           DateTime?           @db.Timestamptz(6)
+  remarks              String?
+  status               found_status        @default(found)
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime            @default(now()) @db.Timestamptz(6)
+  lost_found_centres   lost_found_centres? @relation(fields: [centre_id], references: [id], onUpdate: NoAction)
+  users                users?              @relation(fields: [reporter_user_id], references: [id], onUpdate: NoAction)
+  matches              matches[]
+
+  @@index([centre_id], map: "idx_found_centre")
+  @@index([found_latitude, found_longitude], map: "idx_found_geo")
+  @@index([status], map: "idx_found_status")
+}
+
+model lost_found_centres {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  latitude      Float?
+  longitude     Float?
+  zone          String?
+  landmark      String?
+  contact_phone String?
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime        @default(now()) @db.Timestamptz(6)
+  found_reports found_reports[]
+
+  @@index([latitude, longitude], map: "idx_centres_geo")
+}
+
+model matches {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  missing_report_id String          @db.Uuid
+  found_report_id   String          @db.Uuid
+  confidence_score  Decimal?        @db.Decimal(5, 2)
+  photo_score       Decimal?        @db.Decimal(5, 2)
+  profile_score     Decimal?        @db.Decimal(5, 2)
+  location_score    Decimal?        @db.Decimal(5, 2)
+  time_score        Decimal?        @db.Decimal(5, 2)
+  signals           Json?
+  status            match_status    @default(potential)
+  verified_by       String?         @db.Uuid
+  verified_at       DateTime?       @db.Timestamptz(6)
+  created_at        DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
+  found_reports     found_reports   @relation(fields: [found_report_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  missing_reports   missing_reports @relation(fields: [missing_report_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users             users?          @relation(fields: [verified_by], references: [id], onUpdate: NoAction)
+  notifications     notifications[]
+
+  @@unique([missing_report_id, found_report_id])
+  @@index([found_report_id], map: "idx_matches_found")
+  @@index([missing_report_id], map: "idx_matches_missing")
+  @@index([status], map: "idx_matches_status")
+}
+
+model missing_reports {
+  id                      String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  case_code               String          @unique
+  reporter_user_id        String?         @db.Uuid
+  family_member_id        String?         @db.Uuid
+  person_name             String
+  age                     Int?
+  gender                  gender_type?    @default(unknown)
+  photo_url               String?
+  clothing_description    String?
+  description             String?
+  last_seen_latitude      Float?
+  last_seen_longitude     Float?
+  last_seen_location_name String?
+  last_seen_time          DateTime?       @db.Timestamptz(6)
+  reporter_contact        String?
+  status                  missing_status  @default(missing)
+  created_at              DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime        @default(now()) @db.Timestamptz(6)
+  matches                 matches[]
+  family_members          family_members? @relation(fields: [family_member_id], references: [id], onUpdate: NoAction)
+  users                   users?          @relation(fields: [reporter_user_id], references: [id], onUpdate: NoAction)
+
+  @@index([last_seen_latitude, last_seen_longitude], map: "idx_missing_geo")
+  @@index([status], map: "idx_missing_status")
+  @@index([last_seen_time], map: "idx_missing_time")
+}
+
+model notifications {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  title      String
+  body       String?
+  type       String?
+  match_id   String?  @db.Uuid
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  matches    matches? @relation(fields: [match_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, is_read], map: "idx_notif_user")
+}
+
+model users {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  full_name           String
+  phone               String?               @unique
+  email               String?               @unique
+  password_hash       String?
+  role                user_role             @default(individual)
+  photo_url           String?
+  is_active           Boolean               @default(true)
+  is_approved         Boolean               @default(false)
+  approved_by         String?               @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  case_status_history case_status_history[]
+  families            families[]
+  family_members      family_members[]
+  found_reports       found_reports[]
+  matches             matches[]
+  missing_reports     missing_reports[]
+  notifications       notifications[]
+  users               users?                @relation("usersTousers", fields: [approved_by], references: [id], onUpdate: NoAction)
+  other_users         users[]               @relation("usersTousers")
+
+  @@index([phone], map: "idx_users_phone")
+  @@index([role], map: "idx_users_role")
+}
+
+enum found_status {
+  found
+  match_searching
+  potential_match
+  verified
+  reunited
+  closed
+}
+
+enum gender_type {
+  male
+  female
+  other
+  unknown
+}
+
+enum match_status {
+  potential
+  under_verification
+  verified
+  rejected
+  reunited
+}
+
+enum missing_status {
+  missing
+  potential_match
+  under_verification
+  found
+  reunited
+  closed
+}
+
+enum user_role {
+  individual
+  family_head
+  lost_found
+  admin
+}

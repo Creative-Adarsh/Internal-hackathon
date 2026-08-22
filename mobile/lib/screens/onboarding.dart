@@ -42,8 +42,9 @@ class SplashScreen extends StatelessWidget {
           Text(
             'Helping every pilgrim find their way back.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: AppColors.muted),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: AppColors.muted),
           ),
           const Spacer(flex: 5),
           PrimaryButton(
