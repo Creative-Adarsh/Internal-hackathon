@@ -69,7 +69,7 @@ class BackHeader extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            if (badge != null) badge!,
+            ?badge,
           ],
         ),
         const SizedBox(height: 18),
@@ -303,10 +303,8 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-        ),
-        if (trailing != null) trailing!,
+        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+        ?trailing,
       ],
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
@@ -262,13 +263,13 @@ class LastSeenLocationScreen extends StatefulWidget {
 }
 
 class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
-  bool adjusted = false;
+  LatLng? selectedPoint;
 
   @override
   Widget build(BuildContext context) {
-    final location = adjusted
-        ? 'Near Sector 7 Help Centre'
-        : 'Sector 7, near Sangam Gate 3';
+    final location = selectedPoint == null
+        ? 'Sector 7, near Sangam Gate 3'
+        : '${selectedPoint!.latitude.toStringAsFixed(5)}, ${selectedPoint!.longitude.toStringAsFixed(5)}';
     widget.draft.location = location;
     return KumbhPage(
       child: Column(
@@ -282,7 +283,8 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
           const SizedBox(height: 30),
           MapCanvas(
             height: 320,
-            onTap: () => setState(() => adjusted = !adjusted),
+            onPositionSelected: (point) =>
+                setState(() => selectedPoint = point),
           ),
           const SizedBox(height: 18),
           SurfaceCard(
@@ -310,7 +312,11 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => setState(() => adjusted = !adjusted),
+                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tap the map to move the last-seen pin.'),
+                    ),
+                  ),
                   icon: const Icon(
                     Icons.edit_location_alt_outlined,
                     color: AppColors.navy,
