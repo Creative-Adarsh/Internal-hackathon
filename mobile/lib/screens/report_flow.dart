@@ -545,7 +545,7 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
   }
 }
 
-class ReviewReportScreen extends StatefulWidget {
+class ReviewReportScreen extends StatelessWidget {
   const ReviewReportScreen({
     required this.draft,
     this.isFamily = true,
