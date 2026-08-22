@@ -4,6 +4,8 @@ import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
+import '../services/auth_service.dart';
+import 'package:provider/provider.dart';
 
 class SaffronRoleSelectScreen extends StatelessWidget {
   const SaffronRoleSelectScreen({super.key});
@@ -56,26 +58,65 @@ class SaffronRoleSelectScreen extends StatelessWidget {
   }
 }
 
-class FamilyLoginScreen extends StatelessWidget {
+class FamilyLoginScreen extends StatefulWidget {
   const FamilyLoginScreen({super.key});
+
+  @override
+  State<FamilyLoginScreen> createState() => _FamilyLoginScreenState();
+}
+
+class _FamilyLoginScreenState extends State<FamilyLoginScreen> {
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _login() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) return;
+    
+    final authService = context.read<AuthService>();
+    final success = await authService.login(email, password);
+    if (success && mounted) {
+      _openDashboard(context, const FamilyDashboard());
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login failed')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('familyLogin'),
     subtitle: context.l10n.tr('familyLoginSubtitle'),
     children: [
-      const _SaffronField(
+      _SaffronField(
+        controller: _phoneController,
         labelKey: 'registeredMobile',
         keyboardType: TextInputType.phone,
       ),
-      const _SaffronField(
+      _SaffronField(
+        controller: _emailController,
         labelKey: 'familyIdOrEmail',
         keyboardType: TextInputType.emailAddress,
       ),
-      const _SaffronField(labelKey: 'password', obscureText: true),
+      _SaffronField(
+        controller: _passwordController,
+        labelKey: 'password', 
+        obscureText: true
+      ),
       PrimaryButton(
         label: 'logIn',
-        onPressed: () => _openDashboard(context, const FamilyDashboard()),
+        onPressed: context.watch<AuthService>().isLoading ? null : _login,
       ),
       SecondaryButton(
         label: 'createFamilyAccount',
@@ -86,26 +127,65 @@ class FamilyLoginScreen extends StatelessWidget {
   );
 }
 
-class IndividualLoginScreen extends StatelessWidget {
+class IndividualLoginScreen extends StatefulWidget {
   const IndividualLoginScreen({super.key});
+
+  @override
+  State<IndividualLoginScreen> createState() => _IndividualLoginScreenState();
+}
+
+class _IndividualLoginScreenState extends State<IndividualLoginScreen> {
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _login() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) return;
+    
+    final authService = context.read<AuthService>();
+    final success = await authService.login(email, password);
+    if (success && mounted) {
+      _openDashboard(context, const IndividualDashboard());
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login failed')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('individualLogin'),
     subtitle: context.l10n.tr('individualLoginSubtitle'),
     children: [
-      const _SaffronField(
+      _SaffronField(
+        controller: _phoneController,
         labelKey: 'mobileNumber',
         keyboardType: TextInputType.phone,
       ),
-      const _SaffronField(
+      _SaffronField(
+        controller: _emailController,
         labelKey: 'emailAddress',
         keyboardType: TextInputType.emailAddress,
       ),
-      const _SaffronField(labelKey: 'password', obscureText: true),
+      _SaffronField(
+        controller: _passwordController,
+        labelKey: 'password', 
+        obscureText: true
+      ),
       PrimaryButton(
         label: 'logIn',
-        onPressed: () => _openDashboard(context, const IndividualDashboard()),
+        onPressed: context.watch<AuthService>().isLoading ? null : _login,
       ),
       SecondaryButton(
         label: 'createIndividualAccount',
@@ -116,23 +196,64 @@ class IndividualLoginScreen extends StatelessWidget {
   );
 }
 
-class DepartmentLoginScreen extends StatelessWidget {
+class DepartmentLoginScreen extends StatefulWidget {
   const DepartmentLoginScreen({super.key});
+
+  @override
+  State<DepartmentLoginScreen> createState() => _DepartmentLoginScreenState();
+}
+
+class _DepartmentLoginScreenState extends State<DepartmentLoginScreen> {
+  final _idController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _idController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _login() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) return;
+    
+    final authService = context.read<AuthService>();
+    final success = await authService.login(email, password);
+    if (success && mounted) {
+      _openDashboard(context, const StaffDashboard());
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login failed')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('officialLogin'),
     subtitle: context.l10n.tr('officialLoginSubtitle'),
     children: [
-      const _SaffronField(labelKey: 'officialId'),
-      const _SaffronField(
+      _SaffronField(
+        controller: _idController,
+        labelKey: 'officialId'
+      ),
+      _SaffronField(
+        controller: _emailController,
         labelKey: 'departmentEmail',
         keyboardType: TextInputType.emailAddress,
       ),
-      const _SaffronField(labelKey: 'password', obscureText: true),
+      _SaffronField(
+        controller: _passwordController,
+        labelKey: 'password', 
+        obscureText: true
+      ),
       PrimaryButton(
         label: 'secureLogIn',
-        onPressed: () => _openDashboard(context, const StaffDashboard()),
+        onPressed: context.watch<AuthService>().isLoading ? null : _login,
       ),
       const SurfaceCard(
         color: AppColors.orangeSoft,
@@ -306,28 +427,80 @@ class FamilyRegisteredScreen extends StatelessWidget {
   );
 }
 
-class IndividualSignUpScreen extends StatelessWidget {
+class IndividualSignUpScreen extends StatefulWidget {
   const IndividualSignUpScreen({super.key});
+
+  @override
+  State<IndividualSignUpScreen> createState() => _IndividualSignUpScreenState();
+}
+
+class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _register() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+    
+    if (name.isEmpty || email.isEmpty || password.isEmpty) return;
+    
+    final authService = context.read<AuthService>();
+    final success = await authService.register(
+      fullName: name,
+      email: email,
+      phone: phone,
+      password: password,
+      role: 'individual',
+    );
+    if (success && mounted) {
+      openScreen(context, const IndividualPersonalDetailsScreen());
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Registration failed')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('createIndividualAccount'),
     subtitle: context.l10n.tr('createIndividualSubtitle'),
     children: [
-      const _SaffronField(labelKey: 'fullName'),
-      const _SaffronField(
+      _SaffronField(
+        controller: _nameController,
+        labelKey: 'fullName'
+      ),
+      _SaffronField(
+        controller: _phoneController,
         labelKey: 'mobileNumber',
         keyboardType: TextInputType.phone,
       ),
-      const _SaffronField(
+      _SaffronField(
+        controller: _emailController,
         labelKey: 'email',
         keyboardType: TextInputType.emailAddress,
       ),
-      const _SaffronField(labelKey: 'createPassword', obscureText: true),
+      _SaffronField(
+        controller: _passwordController,
+        labelKey: 'createPassword', 
+        obscureText: true
+      ),
       PrimaryButton(
         label: 'continueLabel',
-        onPressed: () =>
-            openScreen(context, const IndividualPersonalDetailsScreen()),
+        onPressed: context.watch<AuthService>().isLoading ? null : _register,
       ),
       SecondaryButton(
         label: 'backToLogin',
@@ -451,15 +624,18 @@ class _SaffronPage extends StatelessWidget {
 class _SaffronField extends StatelessWidget {
   const _SaffronField({
     required this.labelKey,
+    this.controller,
     this.keyboardType,
     this.obscureText = false,
   });
   final String labelKey;
+  final TextEditingController? controller;
   final TextInputType? keyboardType;
   final bool obscureText;
 
   @override
   Widget build(BuildContext context) => TextFormField(
+    controller: controller,
     keyboardType: keyboardType,
     obscureText: obscureText,
     decoration: InputDecoration(labelText: context.l10n.tr(labelKey)),

@@ -1,34 +1,50 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+} from '@nestjs/common';
 import { CentresService } from './centres.service';
 import { CreateCentreDto } from './dto/create-centre.dto';
 import { UpdateCentreDto } from './dto/update-centre.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
 
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('centres')
 export class CentresController {
-  constructor(private readonly centresService: CentresService) {}
+  constructor(private readonly service: CentresService) {}
 
   @Post()
-  create(@Body() createCentreDto: CreateCentreDto) {
-    return this.centresService.create(createCentreDto);
+  @Roles('lost_found', 'admin')
+  create(@Body() dto: CreateCentreDto) {
+    return this.service.create(dto);
   }
 
   @Get()
   findAll() {
-    return this.centresService.findAll();
+    return this.service.findAll();
   }
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.centresService.findOne(+id);
+    return this.service.findOne(id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateCentreDto: UpdateCentreDto) {
-    return this.centresService.update(+id, updateCentreDto);
+  @Roles('lost_found', 'admin')
+  update(@Param('id') id: string, @Body() dto: UpdateCentreDto) {
+    return this.service.update(id, dto);
   }
 
   @Delete(':id')
+  @Roles('lost_found', 'admin')
   remove(@Param('id') id: string) {
-    return this.centresService.remove(+id);
+    return this.service.remove(id);
   }
 }

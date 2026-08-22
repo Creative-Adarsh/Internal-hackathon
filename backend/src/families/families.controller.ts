@@ -1,34 +1,47 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { FamiliesService } from './families.service';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { UpdateFamilyDto } from './dto/update-family.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
 
+@UseGuards(JwtAuthGuard)
 @Controller('families')
 export class FamiliesController {
-  constructor(private readonly familiesService: FamiliesService) {}
+  constructor(private readonly service: FamiliesService) {}
 
   @Post()
-  create(@Body() createFamilyDto: CreateFamilyDto) {
-    return this.familiesService.create(createFamilyDto);
+  create(@Body() dto: CreateFamilyDto, @CurrentUser('userId') userId: string) {
+    return this.service.create(dto, userId);
   }
 
   @Get()
-  findAll() {
-    return this.familiesService.findAll();
+  findAll(@Query('mine') mine: string, @CurrentUser('userId') userId: string) {
+    return this.service.findAll(mine === 'true' ? userId : undefined);
   }
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.familiesService.findOne(+id);
+    return this.service.findOne(id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateFamilyDto: UpdateFamilyDto) {
-    return this.familiesService.update(+id, updateFamilyDto);
+  update(@Param('id') id: string, @Body() dto: UpdateFamilyDto) {
+    return this.service.update(id, dto);
   }
 
   @Delete(':id')
   remove(@Param('id') id: string) {
-    return this.familiesService.remove(+id);
+    return this.service.remove(id);
   }
 }
