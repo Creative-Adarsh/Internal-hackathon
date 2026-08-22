@@ -52,6 +52,65 @@ class SaffronRoleSelectScreen extends StatelessWidget {
           ),
         ),
       ],
+    return _SaffronPage(
+      badge: 'SAFFRON ACCESS',
+      title: 'Kumbh Connect',
+      subtitle: 'Secure access for pilgrims, families, and officials.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Continue as', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 5),
+          Text(
+            'Choose the portal that matches your role.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 18),
+          _AccessRoleCard(
+            icon: Icons.home_rounded,
+            title: 'Family',
+            subtitle:
+                'Manage your registered group and missing-person reports.',
+            onTap: () => openScreen(context, const FamilyLoginScreen()),
+          ),
+          const SizedBox(height: 12),
+          _AccessRoleCard(
+            icon: Icons.person_rounded,
+            title: 'Individual',
+            subtitle: 'Report, search, and track missing-person cases.',
+            onTap: () => openScreen(context, const IndividualLoginScreen()),
+          ),
+          const SizedBox(height: 12),
+          _AccessRoleCard(
+            icon: Icons.badge_rounded,
+            title: 'Department Official',
+            subtitle: 'Review active cases and coordinate reunification.',
+            onTap: () => openScreen(context, const DepartmentLoginScreen()),
+          ),
+          const SizedBox(height: 18),
+          const SurfaceCard(
+            color: Color(0xFFFFECD2),
+            padding: EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.shield_outlined, color: AppColors.orange, size: 18),
+                SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Your activity is protected. Department access is restricted to authorized officials.',
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 11,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -84,6 +143,50 @@ class FamilyLoginScreen extends StatelessWidget {
       _ForgotPasswordButton(onPressed: () => _showRecoveryMessage(context)),
     ],
   );
+  Widget build(BuildContext context) {
+    return _SaffronPage(
+      badge: 'FAMILY',
+      title: 'Family Login',
+      subtitle: 'Sign in as the registered family head.',
+      child: Column(
+        children: [
+          const _SaffronField(
+            label: 'Registered mobile number',
+            initialValue: '+91 9800000021',
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: 14),
+          const _SaffronField(
+            label: 'Family ID or email',
+            initialValue: 'kumbh.family@demo.in',
+          ),
+          const SizedBox(height: 14),
+          const _SaffronField(
+            label: 'Password',
+            initialValue: 'kumbhconnect',
+            obscureText: true,
+          ),
+          const SizedBox(height: 24),
+          PrimaryButton(
+            label: 'Log In',
+            onPressed: () => _openDashboard(context, const FamilyDashboard()),
+          ),
+          const SizedBox(height: 10),
+          SecondaryButton(
+            label: 'Create Family Account',
+            onPressed: () => openScreen(context, const FamilySignUpScreen()),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => _showRecovery(context),
+              child: const Text('Forgot password?'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class IndividualLoginScreen extends StatelessWidget {

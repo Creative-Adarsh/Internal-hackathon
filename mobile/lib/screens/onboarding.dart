@@ -43,9 +43,8 @@ class SplashScreen extends StatelessWidget {
           Text(
             context.l10n.tagline,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: AppColors.muted),
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: AppColors.muted),
           ),
           const Spacer(flex: 5),
           PrimaryButton(
