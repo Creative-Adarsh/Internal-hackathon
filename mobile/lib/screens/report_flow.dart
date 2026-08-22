@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../localization/app_localizations.dart';
+import '../models/app_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
@@ -13,6 +14,10 @@ class MissingReportDraft {
     required this.description,
     required this.lastSeenTime,
     required this.location,
+    this.memberId,
+    this.gender,
+    this.relationship,
+    this.emergencyContact,
   });
 
   String name;
@@ -20,28 +25,71 @@ class MissingReportDraft {
   String description;
   String lastSeenTime;
   String location;
+  String? memberId;
+  String? gender;
+  String? relationship;
+  String? emergencyContact;
 }
 
 class MissingDetailsScreen extends StatefulWidget {
-  const MissingDetailsScreen({super.key, this.isFamily = false});
+  const MissingDetailsScreen({
+    super.key,
+    this.isFamily = true,
+    this.members = const [],
+    this.preselectedMember,
+    this.onMemberAdded,
+    this.onReportSubmitted,
+  });
+
   final bool isFamily;
+  final List<FamilyMember> members;
+  final FamilyMember? preselectedMember;
+  final ValueChanged<FamilyMember>? onMemberAdded;
+  final ValueChanged<CaseRecord>? onReportSubmitted;
 
   @override
   State<MissingDetailsScreen> createState() => _MissingDetailsScreenState();
 }
 
 class _MissingDetailsScreenState extends State<MissingDetailsScreen> {
-  final name = TextEditingController();
+  late final List<FamilyMember> _currentMembers = [...widget.members];
+  FamilyMember? _selectedMember;
+
   final age = TextEditingController();
   final description = TextEditingController();
   final time = TextEditingController();
+  final emergencyContact = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.preselectedMember != null) {
+      _selectedMember = widget.preselectedMember;
+    } else if (_currentMembers.isNotEmpty) {
+      _selectedMember = _currentMembers.first;
+    }
+    _syncSelectedMemberDetails();
+  }
+
+  void _syncSelectedMemberDetails() {
+    if (_selectedMember != null) {
+      if (_selectedMember!.age != null) {
+        age.text = _selectedMember!.age.toString();
+      }
+      if (_selectedMember!.phone != null &&
+          _selectedMember!.phone!.isNotEmpty &&
+          emergencyContact.text.isEmpty) {
+        emergencyContact.text = _selectedMember!.phone!;
+      }
+    }
+  }
 
   @override
   void dispose() {
-    name.dispose();
     age.dispose();
     description.dispose();
     time.dispose();
+    emergencyContact.dispose();
     super.dispose();
   }
 
@@ -55,82 +103,373 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen> {
     }
   }
 
+  Future<void> _addNewMember() async {
+    final controller = TextEditingController();
+    final ageController = TextEditingController();
+    final relationshipController = TextEditingController();
+
+    final result = await showDialog<FamilyMember>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.l10n.tr('addFamilyMember')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tr('memberName'),
+                  hintText: context.l10n.tr('missingNameHint'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ageController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tr('age'),
+                  hintText: context.l10n.tr('approximateAge'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: relationshipController,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tr('personalDetails'),
+                  hintText: 'e.g. Son, Daughter, Mother, Father',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.l10n.tr('cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              final parsedAge = int.tryParse(ageController.text.trim());
+              final relation = relationshipController.text.trim();
+              final member = FamilyMember(
+                name: name,
+                age: parsedAge,
+                relationship: relation.isEmpty ? null : relation,
+                id: 'MEM-${DateTime.now().millisecondsSinceEpoch % 10000}',
+              );
+              Navigator.pop(dialogContext, member);
+            },
+            child: Text(context.l10n.tr('add')),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+    ageController.dispose();
+    relationshipController.dispose();
+
+    if (result != null && mounted) {
+      setState(() {
+        _currentMembers.add(result);
+        _selectedMember = result;
+        _syncSelectedMemberDetails();
+      });
+      widget.onMemberAdded?.call(result);
+    }
+  }
+
   void _continue() {
-    if (name.text.trim().isEmpty || time.text.trim().isEmpty) {
+    if (_selectedMember == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tr('selectFamilyMemberSubtitle'))),
+      );
+      return;
+    }
+    if (time.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.tr('completeRequiredFields'))),
       );
       return;
     }
+
     final draft = MissingReportDraft(
-      name: name.text.trim(),
-      age: age.text.trim(),
+      name: _selectedMember!.name,
+      age: age.text.trim().isNotEmpty
+          ? age.text.trim()
+          : (_selectedMember!.age?.toString() ?? ''),
       description: description.text.trim(),
       lastSeenTime: time.text.trim(),
       location: '',
+      memberId: _selectedMember!.id ?? _selectedMember!.name,
+      relationship: _selectedMember!.relationship,
+      emergencyContact: emergencyContact.text.trim(),
     );
+
     openScreen(
       context,
-      LastSeenLocationScreen(draft: draft, isFamily: widget.isFamily),
+      LastSeenLocationScreen(
+        draft: draft,
+        onReportSubmitted: widget.onReportSubmitted,
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => KumbhPage(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const BackHeader(
-          title: 'reportMissingPerson',
-          subtitle: 'missingDetailsSubtitle',
-          badge: StatusPill('stepOneOfThree'),
-        ),
-        const SizedBox(height: 28),
-        LabeledField(
-          label: 'fullName',
-          controller: name,
-          hint: 'missingNameHint',
-          icon: Icons.person_outline_rounded,
-        ),
-        const SizedBox(height: 15),
-        LabeledField(
-          label: 'age',
-          controller: age,
-          hint: 'approximateAge',
-          keyboardType: TextInputType.number,
-          icon: Icons.cake_outlined,
-        ),
-        const SizedBox(height: 15),
-        LabeledField(
-          label: 'lastSeenTime',
-          controller: time,
-          hint: 'selectTime',
-          readOnly: true,
-          onTap: _chooseTime,
-          icon: Icons.schedule_rounded,
-        ),
-        const SizedBox(height: 15),
-        LabeledField(
-          label: 'identifyingDetails',
-          controller: description,
-          hint: 'identifyingDetailsHint',
-          maxLines: 3,
-        ),
-        const SizedBox(height: 28),
-        PrimaryButton(label: 'continueToLocation', onPressed: _continue),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final strings = context.l10n;
+
+    return KumbhPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const BackHeader(
+            title: 'reportMissingPerson',
+            subtitle: 'missingDetailsSubtitle',
+            badge: StatusPill('stepOneOfThree'),
+          ),
+          const SizedBox(height: 16),
+          SurfaceCard(
+            color: AppColors.orangeSoft,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.shield_outlined,
+                  color: AppColors.orange,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    strings.tr('onlyFamilyCanReportNotice'),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          if (_currentMembers.isEmpty) ...[
+            SurfaceCard(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.group_off_outlined,
+                      size: 44,
+                      color: AppColors.muted,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      strings.tr('noMembersToReport'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      strings.tr('noMembersToReportSubtitle'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 20),
+                    PrimaryButton(
+                      label: 'addFamilyMember',
+                      icon: Icons.person_add_alt_1_rounded,
+                      onPressed: _addNewMember,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ] else ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  strings.tr('selectFamilyMember'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                TextButton.icon(
+                  onPressed: _addNewMember,
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(strings.tr('add')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              strings.tr('selectFamilyMemberSubtitle'),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 14),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  for (final member in _currentMembers) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: ChoiceChip(
+                        selected: _selectedMember?.name == member.name,
+                        showCheckmark: true,
+                        checkmarkColor: Colors.white,
+                        avatar: CircleAvatar(
+                          backgroundColor:
+                              _selectedMember?.name == member.name
+                                  ? Colors.white.withValues(alpha: 0.25)
+                                  : AppColors.orangeSoft,
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 16,
+                            color:
+                                _selectedMember?.name == member.name
+                                    ? Colors.white
+                                    : AppColors.orange,
+                          ),
+                        ),
+                        label: Text(
+                          member.name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color:
+                                _selectedMember?.name == member.name
+                                    ? Colors.white
+                                    : AppColors.ink,
+                          ),
+                        ),
+                        selectedColor: AppColors.orange,
+                        backgroundColor: AppColors.surface,
+                        side: BorderSide(
+                          color:
+                              _selectedMember?.name == member.name
+                                  ? AppColors.orange
+                                  : AppColors.border,
+                        ),
+                        onSelected: (selected) {
+                          if (selected) {
+                            setState(() {
+                              _selectedMember = member;
+                              _syncSelectedMemberDetails();
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            if (_selectedMember != null) ...[
+              SurfaceCard(
+                color: AppColors.blueSoft,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: AppColors.navy,
+                      child: const Icon(
+                        Icons.person_outline_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _selectedMember!.name,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (_selectedMember!.relationship != null &&
+                                  _selectedMember!.relationship!.isNotEmpty)
+                                _selectedMember!.relationship,
+                              if (_selectedMember!.age != null)
+                                '${_selectedMember!.age} yrs',
+                              strings.tr('registeredFamilyMember'),
+                            ].join(' • '),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusPill(
+                      'family',
+                      color: AppColors.navy,
+                      background: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
+            LabeledField(
+              label: 'age',
+              controller: age,
+              hint: 'approximateAge',
+              keyboardType: TextInputType.number,
+              icon: Icons.cake_outlined,
+            ),
+            const SizedBox(height: 15),
+            LabeledField(
+              label: 'lastSeenTime',
+              controller: time,
+              hint: 'selectTime',
+              readOnly: true,
+              onTap: _chooseTime,
+              icon: Icons.schedule_rounded,
+            ),
+            const SizedBox(height: 15),
+            LabeledField(
+              label: 'emergencyContact',
+              controller: emergencyContact,
+              hint: 'emergencyContact',
+              keyboardType: TextInputType.phone,
+              icon: Icons.phone_outlined,
+            ),
+            const SizedBox(height: 15),
+            LabeledField(
+              label: 'identifyingDetails',
+              controller: description,
+              hint: 'identifyingDetailsHint',
+              maxLines: 3,
+            ),
+            const SizedBox(height: 28),
+            PrimaryButton(label: 'continueToLocation', onPressed: _continue),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class LastSeenLocationScreen extends StatefulWidget {
   const LastSeenLocationScreen({
     required this.draft,
-    required this.isFamily,
+    this.isFamily = true,
     super.key,
+    this.onReportSubmitted,
   });
+
   final MissingReportDraft draft;
   final bool isFamily;
+  final ValueChanged<CaseRecord>? onReportSubmitted;
 
   @override
   State<LastSeenLocationScreen> createState() => _LastSeenLocationScreenState();
@@ -151,15 +490,21 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
         '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
     openScreen(
       context,
-      ReviewReportScreen(draft: widget.draft, isFamily: widget.isFamily),
+      ReviewReportScreen(
+        draft: widget.draft,
+        isFamily: widget.isFamily,
+        onReportSubmitted: widget.onReportSubmitted,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final location = selectedPoint == null
-        ? context.l10n.tr('noLocationSelected')
-        : '${selectedPoint!.latitude.toStringAsFixed(5)}, ${selectedPoint!.longitude.toStringAsFixed(5)}';
+    final location =
+        selectedPoint == null
+            ? context.l10n.tr('noLocationSelected')
+            : '${selectedPoint!.latitude.toStringAsFixed(5)}, ${selectedPoint!.longitude.toStringAsFixed(5)}';
+
     return KumbhPage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,8 +517,8 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
           const SizedBox(height: 28),
           MapCanvas(
             height: 320,
-            onPositionSelected: (point) =>
-                setState(() => selectedPoint = point),
+            onPositionSelected:
+                (point) => setState(() => selectedPoint = point),
           ),
           const SizedBox(height: 18),
           SurfaceCard(
@@ -201,70 +546,111 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
 class ReviewReportScreen extends StatelessWidget {
   const ReviewReportScreen({
     required this.draft,
-    required this.isFamily,
+    this.isFamily = true,
     super.key,
+    this.onReportSubmitted,
   });
+
   final MissingReportDraft draft;
   final bool isFamily;
+  final ValueChanged<CaseRecord>? onReportSubmitted;
 
   @override
-  Widget build(BuildContext context) => KumbhPage(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const BackHeader(
-          title: 'reviewYourReport',
-          subtitle: 'reviewReportSubtitle',
-          badge: StatusPill('stepThreeOfThree'),
-        ),
-        const SizedBox(height: 28),
-        SurfaceCard(
-          child: Column(
-            children: [
-              _ReviewRow(labelKey: 'fullName', value: draft.name),
-              const Divider(height: 26),
-              _ReviewRow(
-                labelKey: 'age',
-                value: draft.age.isEmpty
-                    ? context.l10n.tr('notProvided')
-                    : draft.age,
-              ),
-              const Divider(height: 26),
-              _ReviewRow(labelKey: 'lastSeenLocation', value: draft.location),
-              const Divider(height: 26),
-              _ReviewRow(labelKey: 'lastSeenTime', value: draft.lastSeenTime),
-              const Divider(height: 26),
-              _ReviewRow(
-                labelKey: 'identifyingDetails',
-                value: draft.description.isEmpty
-                    ? context.l10n.tr('notProvided')
-                    : draft.description,
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final generatedCaseId =
+        'MISS-${DateTime.now().millisecondsSinceEpoch % 100000}';
+
+    return KumbhPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const BackHeader(
+            title: 'reviewYourReport',
+            subtitle: 'reviewReportSubtitle',
+            badge: StatusPill('stepThreeOfThree'),
           ),
-        ),
-        const SizedBox(height: 18),
-        const SurfaceCard(
-          color: AppColors.blueSoft,
-          child: _LocalizedReportText('submissionNotice'),
-        ),
-        const SizedBox(height: 28),
-        PrimaryButton(
-          label: 'submitMissingReport',
-          icon: Icons.campaign_rounded,
-          onPressed: () => openScreen(
-            context,
-            CaseCreatedScreen(draft: draft, isFamily: isFamily),
+          const SizedBox(height: 28),
+          SurfaceCard(
+            child: Column(
+              children: [
+                _ReviewRow(labelKey: 'fullName', value: draft.name),
+                const Divider(height: 26),
+                _ReviewRow(
+                  labelKey: 'age',
+                  value:
+                      draft.age.isEmpty
+                          ? context.l10n.tr('notProvided')
+                          : draft.age,
+                ),
+                if (draft.relationship != null &&
+                    draft.relationship!.isNotEmpty) ...[
+                  const Divider(height: 26),
+                  _ReviewRow(
+                    labelKey: 'personalDetails',
+                    value: draft.relationship!,
+                  ),
+                ],
+                const Divider(height: 26),
+                _ReviewRow(labelKey: 'lastSeenLocation', value: draft.location),
+                const Divider(height: 26),
+                _ReviewRow(labelKey: 'lastSeenTime', value: draft.lastSeenTime),
+                if (draft.emergencyContact != null &&
+                    draft.emergencyContact!.isNotEmpty) ...[
+                  const Divider(height: 26),
+                  _ReviewRow(
+                    labelKey: 'emergencyContact',
+                    value: draft.emergencyContact!,
+                  ),
+                ],
+                const Divider(height: 26),
+                _ReviewRow(
+                  labelKey: 'identifyingDetails',
+                  value:
+                      draft.description.isEmpty
+                          ? context.l10n.tr('notProvided')
+                          : draft.description,
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        SecondaryButton(
-          label: 'editDetails',
-          onPressed: () => Navigator.pop(context),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 18),
+          const SurfaceCard(
+            color: AppColors.blueSoft,
+            child: _LocalizedReportText('submissionNotice'),
+          ),
+          const SizedBox(height: 28),
+          PrimaryButton(
+            label: 'submitMissingReport',
+            icon: Icons.campaign_rounded,
+            onPressed: () {
+              final newCase = CaseRecord(
+                id: generatedCaseId,
+                name: draft.name,
+                status: 'missing',
+                detail:
+                    '${draft.location} • ${draft.lastSeenTime}${draft.description.isNotEmpty ? ' • ${draft.description}' : ''}',
+                memberId: draft.memberId,
+              );
+              onReportSubmitted?.call(newCase);
+              openScreen(
+                context,
+                CaseCreatedScreen(
+                  draft: draft,
+                  caseId: generatedCaseId,
+                  isFamily: isFamily,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          SecondaryButton(
+            label: 'editDetails',
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ReviewRow extends StatelessWidget {
@@ -296,11 +682,12 @@ class _ReviewRow extends StatelessWidget {
 class CaseCreatedScreen extends StatelessWidget {
   const CaseCreatedScreen({
     required this.draft,
-    required this.isFamily,
     super.key,
+    this.isFamily = true,
     this.foundReport = false,
     this.caseId,
   });
+
   final MissingReportDraft draft;
   final bool isFamily;
   final bool foundReport;
@@ -373,14 +760,17 @@ class CaseCreatedScreen extends StatelessWidget {
         const SizedBox(height: 12),
         SecondaryButton(
           label: isFamily ? 'backToFamily' : 'backToDashboard',
-          onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (_) => isFamily
-                  ? const FamilyDashboard()
-                  : const IndividualDashboard(),
-            ),
-            (_) => false,
-          ),
+          onPressed:
+              () => Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(
+                  builder:
+                      (_) =>
+                          isFamily
+                              ? const FamilyDashboard()
+                              : const IndividualDashboard(),
+                ),
+                (_) => false,
+              ),
         ),
       ],
     ),
@@ -496,3 +886,4 @@ class _LocalizedReportText extends StatelessWidget {
     style: const TextStyle(color: AppColors.navy, fontSize: 12, height: 1.45),
   );
 }
+

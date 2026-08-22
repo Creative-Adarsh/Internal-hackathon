@@ -376,6 +376,28 @@ const _en = <String, String>{
   'photoSelectionFailed': 'The photo could not be selected. Please try again.',
   'signOutConfirmation': 'Are you sure you want to sign out?',
   'signOutFailed': 'The session could not be cleared. Please try again.',
+  'selectFamilyMember': 'Select family member',
+  'selectFamilyMemberSubtitle':
+      'Choose which registered family member is missing.',
+  'noMembersToReport': 'No registered family members',
+  'noMembersToReportSubtitle':
+      'You must add family members to your group before reporting someone missing.',
+  'addMemberBeforeReport': 'Add family member first',
+  'reportMemberMissing': 'Report missing',
+  'reportingForMember': 'Reporting missing for: {name}',
+  'memberAlreadyReported':
+      'This family member has already been reported missing.',
+  'onlyFamilyCanReportNotice':
+      'Only verified family heads can submit missing person reports for their group members.',
+  'registeredFamilyMember': 'Registered family member',
+  'reportedMissing': 'Reported missing',
+  'doonUniversityCentre': 'Doon University Lost & Found Centre',
+  'doonUniversityAddress':
+      'Mothrowala Road, Kedarpur, Dehradun, Uttarakhand 248001',
+  'yourLiveLocation': 'Your Live Location',
+  'nearestCentre': 'Nearest Lost & Found Centre',
+  'getDirections': 'Get Directions',
+  'callCentre': 'Call Centre',
 };
 
 const _hi = <String, String>{
@@ -629,6 +651,28 @@ const _hi = <String, String>{
   'photoSelectionFailed': 'फोटो नहीं चुनी जा सकी। फिर प्रयास करें।',
   'signOutConfirmation': 'क्या आप साइन आउट करना चाहते हैं?',
   'signOutFailed': 'सत्र साफ़ नहीं हो सका। फिर प्रयास करें।',
+  'selectFamilyMember': 'परिवार के सदस्य को चुनें',
+  'selectFamilyMemberSubtitle':
+      'चुनें कि आपके समूह का कौन सा पंजीकृत सदस्य लापता है।',
+  'noMembersToReport': 'कोई पंजीकृत परिवार सदस्य नहीं',
+  'noMembersToReportSubtitle':
+      'गुमशुदगी की रिपोर्ट दर्ज करने से पहले आपको अपने समूह में परिवार के सदस्यों को जोड़ना होगा।',
+  'addMemberBeforeReport': 'पहले परिवार सदस्य जोड़ें',
+  'reportMemberMissing': 'गुमशुदगी रिपोर्ट करें',
+  'reportingForMember': 'गुमशुदगी रिपोर्ट: {name}',
+  'memberAlreadyReported':
+      'इस परिवार के सदस्य की गुमशुदगी पहले ही दर्ज की जा चुकी है।',
+  'onlyFamilyCanReportNotice':
+      'केवल सत्यापित परिवार प्रमुख ही अपने समूह के सदस्यों के लिए गुमशुदगी रिपोर्ट दर्ज कर सकते हैं।',
+  'registeredFamilyMember': 'पंजीकृत परिवार सदस्य',
+  'reportedMissing': 'गुमशुदा रिपोर्टेड',
+  'doonUniversityCentre': 'दून विश्वविद्यालय खोया-पाया केंद्र',
+  'doonUniversityAddress':
+      'मोथरोवाला रोड, केदारपुर, देहरादून, उत्तराखंड 248001',
+  'yourLiveLocation': 'आपका लाइव स्थान',
+  'nearestCentre': 'निकटतम खोया-पाया केंद्र',
+  'getDirections': 'दिशा-निर्देश प्राप्त करें',
+  'callCentre': 'केंद्र पर कॉल करें',
 };
 
 const _mr = <String, String>{
@@ -880,6 +924,28 @@ const _mr = <String, String>{
   'photoSelectionFailed': 'फोटो निवडता आला नाही. पुन्हा प्रयत्न करा.',
   'signOutConfirmation': 'तुम्हाला साइन आउट करायचे आहे का?',
   'signOutFailed': 'सत्र साफ करता आले नाही. पुन्हा प्रयत्न करा.',
+  'selectFamilyMember': 'कुटुंब सदस्य निवडा',
+  'selectFamilyMemberSubtitle':
+      'तुमच्या गटातील कोणता नोंदणीकृत सदस्य हरवला आहे ते निवडा.',
+  'noMembersToReport': 'नोंदणीकृत कुटुंब सदस्य नाहीत',
+  'noMembersToReportSubtitle':
+      'हरवल्याची तक्रार नोंदवण्यापूर्वी तुम्हाला तुमच्या गटात कुटुंब सदस्य जोडणे आवश्यक आहे.',
+  'addMemberBeforeReport': 'आधी कुटुंब सदस्य जोडा',
+  'reportMemberMissing': 'हरवल्याची तक्रार करा',
+  'reportingForMember': 'हरवल्याची तक्रार: {name}',
+  'memberAlreadyReported':
+      'या कुटुंब सदस्याची हरवल्याची तक्रार आधीच नोंदवली गेली आहे.',
+  'onlyFamilyCanReportNotice':
+      'फक्त पडताळणी केलेले कुटुंबप्रमुखच त्यांच्या गटातील सदस्यांसाठी तक्रार नोंदवू शकतात.',
+  'registeredFamilyMember': 'नोंदणीकृत कुटुंब सदस्य',
+  'reportedMissing': 'हरवल्याची नोंद',
+  'doonUniversityCentre': 'दून विद्यापीठ हरवले-सापडले केंद्र',
+  'doonUniversityAddress':
+      'मोथरोवाला रोड, केदारपूर, डेहराडून, उत्तराखंड 248001',
+  'yourLiveLocation': 'तुमचे थेट स्थान',
+  'nearestCentre': 'जवळचे हरवले-सापडले केंद्र',
+  'getDirections': 'दिशा मिळवा',
+  'callCentre': 'केंद्राला कॉल करा',
 };
 
 const _bn = <String, String>{
@@ -1130,6 +1196,28 @@ const _bn = <String, String>{
   'photoSelectionFailed': 'ছবি নির্বাচন করা যায়নি। আবার চেষ্টা করুন।',
   'signOutConfirmation': 'আপনি কি সাইন আউট করতে চান?',
   'signOutFailed': 'সেশন পরিষ্কার করা যায়নি। আবার চেষ্টা করুন।',
+  'selectFamilyMember': 'পরিবার সদস্য বেছে নিন',
+  'selectFamilyMemberSubtitle':
+      'আপনার দলের কোন নিবন্ধিত সদস্য নিখোঁজ তা বেছে নিন।',
+  'noMembersToReport': 'কোনো নিবন্ধিত পরিবার সদস্য নেই',
+  'noMembersToReportSubtitle':
+      'নিখোঁজ রিপোর্ট করার আগে আপনার দলে পরিবার সদস্য যোগ করা আবশ্যক।',
+  'addMemberBeforeReport': 'আগে পরিবার সদস্য যোগ করুন',
+  'reportMemberMissing': 'নিখোঁজ রিপোর্ট করুন',
+  'reportingForMember': 'নিখোঁজ রিপোর্ট: {name}',
+  'memberAlreadyReported':
+      'এই পরিবার সদস্যের নিখোঁজ রিপোর্ট ইতিমধ্যেই জমা দেওয়া হয়েছে।',
+  'onlyFamilyCanReportNotice':
+      'শুধু যাচাইকৃত পরিবারপ্রধানরা তাদের দলের সদস্যদের জন্য নিখোঁজ রিপোর্ট জমা দিতে পারেন।',
+  'registeredFamilyMember': 'নিবন্ধিত পরিবার সদস্য',
+  'reportedMissing': 'নিখোঁজ রিপোর্টকৃত',
+  'doonUniversityCentre': 'দুন বিশ্ববিদ্যালয় নিখোঁজ ও প্রাপ্ত কেন্দ্র',
+  'doonUniversityAddress':
+      'মোথরোওয়ালা রোড, কেদারপুর, দেরাদুন, উত্তরাখণ্ড 248001',
+  'yourLiveLocation': 'আপনার বর্তমান অবস্থান',
+  'nearestCentre': 'নিকটতম নিখোঁজ ও প্রাপ্ত কেন্দ্র',
+  'getDirections': 'দিকনির্দেশ পান',
+  'callCentre': 'কেন্দ্রে কল করুন',
 };
 
 const _translations = <String, Map<String, String>>{
