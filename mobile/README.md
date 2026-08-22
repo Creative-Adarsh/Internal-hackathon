@@ -1,17 +1,33 @@
-# mobile
+# Kumbh Connect mobile frontend
 
-A new Flutter project.
+Flutter implementation of the Kumbh Connect Figma UI and FigJam workflow.
 
-## Getting Started
+## Included flows
 
-This project is a starting point for a Flutter application.
+- Language and user-role selection
+- Individual, family/group, and authorized staff login/registration
+- Individual and family dashboards
+- Missing-person report: details, photo, time, map, review, and case creation
+- Found-person report and current-location capture
+- Case search and tracking
+- Family member management and nearby help-centre maps
+- Staff case queues, match review, identity confirmation, reunification, and resolution
 
-A few resources to get you started if this is your first Flutter project:
+The current implementation is frontend-only. Form submissions and case updates use local demo state and are ready to be connected to the NestJS API.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Run
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter pub get
+flutter run
+```
+
+## Verify
+
+```sh
+dart format lib test
+flutter analyze
+flutter test
+```
+
+The entry point is `lib/main.dart`. Shared colors and typography are in `lib/theme/app_theme.dart`, while reusable UI elements are in `lib/widgets/app_widgets.dart`.
