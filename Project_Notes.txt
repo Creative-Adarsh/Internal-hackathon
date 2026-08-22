@@ -1,0 +1,165 @@
+PROJECT ROOT:
+C:\internal hackathon\Lost and Found
+
+INITIAL TREE:
+Lost and Found\
+  mobile\        (Flutter frontend)
+  backend\       (NestJS backend)
+  database\      (DB notes/schema)
+  docs\
+  setup\
+  scripts\
+  PROJECT_NOTES.txt
+
+RUN COMMANDS:
+
+1) Frontend (Flutter):
+cd "C:\internal hackathon\Lost and Found\mobile"
+flutter pub get
+flutter run
+
+2) Backend (NestJS):
+cd "C:\internal hackathon\Lost and Found\backend"
+npm install
+npm run start:dev
+
+DATABASE (Cloud PostgreSQL):
+- DATABASE_URL will be added today in backend\.env
+Example format:
+DATABASE_URL=postgresql://neondb_owner:npg_6bIZTg8ldQCj@ep-lively-sunset-azw3jn87-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+
+GIT COMMANDS (today after creating GitHub repo):
+
+# 1) Initialize + first push (Adarsh / Lead)
+cd "C:\internal hackathon\Lost and Found"
+git init
+git add .
+git commit -m "init: mobile + backend scaffold"
+git branch -M main
+git remote add origin <YOUR_GITHUB_REPO_URL>
+git push -u origin main
+
+# 2) Each member creates their own branch (everyone)
+# First time setup on their laptop:
+git clone <YOUR_GITHUB_REPO_URL>
+cd "Lost and Found"
+git checkout main
+git pull origin main
+
+# Create branch (use your name)
+git checkout -b feature/<member-name>
+# examples:
+# git checkout -b feature/adarsh
+# git checkout -b feature/piyush
+# git checkout -b feature/aman
+# git checkout -b feature/akshit
+# git checkout -b feature/esha
+# git checkout -b feature/sneha
+
+# Work + commit to your branch
+git add .
+git commit -m "<your message>"
+git push -u origin feature/<member-name>
+
+# 3) Stay updated with main (everyone)
+git checkout main
+git pull origin main
+
+# If you want latest main changes inside your feature branch:
+git checkout feature/<member-name>
+git merge main
+# (or: git rebase main, but merge is simpler for hackathon)
+
+# 4) Final integration (Lead)
+# Merge feature branches into main (via GitHub PR or locally)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+A) psql kya install karna hai (Windows)
+Option 1 (Sabse easy): PostgreSQL official installer (recommended)
+Open: https://www.postgresql.org/download/windows/
+“Download the installer” (EDB) pe click
+Latest stable (16/17) download karo and install.
+Install ke time:
+
+Components me Command Line Tools selected rehna chahiye (psql isi me aata hai)
+Ye local PostgreSQL server bhi install karega; tum use karo ya na karo, koi problem nahi.
+B) Verify psql install hua ya nahi
+Install ke baad new terminal (PowerShell) open karo and run:
+
+bat
+
+psql --version
+Agar version aa gaya = done.
+
+Agar psql command not found aaye
+Then PATH set nahi hua. Fix:
+
+Search: Environment Variables → System variables → Path → Add:
+C:\Program Files\PostgreSQL\16\bin
+(agar version 17 install kiya ho to 17\bin)
+Terminal restart karke psql --version again.
+C) Neon DB connect test (sabse important)
+Tumhare PROJECT_NOTES.txt me jo DATABASE_URL hai, wahi use karo.
+
+Run (PowerShell/CMD):
+
+bat
+
+psql "PASTE_YOUR_DATABASE_URL_HERE"
+Connect hone ke baad quick checks
+psql prompt khulne ke baad ye commands chalao:
+
+SQL
+
+SELECT now();
+\conninfo
+\dt
+Exit:
+
+SQL
+
+\q
+D) Common issue: SSL required
+Agar error aaye like “SSL is required”, then ensure URL ke end me ye ho:
+
+?sslmode=require
+Example:
+
+txt
+
+postgresql://user:pass@host/dbname?sslmode=require
+Bas. Isse aaj hi tum DB connectivity confirm kar loge.
+
+Agar tum apna Neon connection string ka host part (password hide karke) bhej do, main exactly confirm kar dunga ki usme sslmode=require sahi laga hua hai ya nahi.
