@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'auth_flow.dart';
@@ -35,28 +36,28 @@ class SplashScreen extends StatelessWidget {
           ),
           const SizedBox(height: 26),
           Text(
-            'Kumbh Connect',
+            context.l10n.appName,
             style: Theme.of(context).textTheme.headlineLarge,
           ),
           const SizedBox(height: 10),
           Text(
-            'Helping every pilgrim find their way back.',
+            context.l10n.tagline,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: AppColors.muted),
           ),
           const Spacer(flex: 5),
           PrimaryButton(
-            label: 'Get started',
+            label: context.l10n.getStarted,
             onPressed: () => openScreen(context, const LanguageScreen()),
           ),
           const SizedBox(height: 14),
           TextButton(
             key: const Key('language-selector'),
             onPressed: () => openScreen(context, const LanguageScreen()),
-            child: const Text(
-              'English  ·  हिंदी',
-              style: TextStyle(
+            child: Text(
+              '${AppLanguages.english.nativeName}  ·  ${AppLanguages.hindi.nativeName}',
+              style: const TextStyle(
                 color: AppColors.navy,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -69,57 +70,60 @@ class SplashScreen extends StatelessWidget {
   }
 }
 
-class LanguageScreen extends StatefulWidget {
+class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
   @override
-  State<LanguageScreen> createState() => _LanguageScreenState();
-}
-
-class _LanguageScreenState extends State<LanguageScreen> {
-  String selected = 'English';
-
-  @override
   Widget build(BuildContext context) {
+    final selectedCode = Localizations.localeOf(context).languageCode;
+    final strings = context.l10n;
     return KumbhPage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const BackHeader(
-            title: 'Choose your language',
-            subtitle: 'You can change this later from your profile.',
+          BackHeader(
+            title: strings.chooseLanguage,
+            subtitle: strings.changeLanguageLater,
           ),
           const SizedBox(height: 34),
           _LanguageChoice(
-            label: 'English',
-            nativeLabel: 'English',
-            selected: selected == 'English',
-            onTap: () => setState(() => selected = 'English'),
+            key: const Key('language-en'),
+            language: AppLanguages.english,
+            selected: selectedCode == AppLanguages.english.locale.languageCode,
+            onTap: () => AppLocaleScope.of(
+              context,
+            ).onLocaleChanged(AppLanguages.english.locale),
           ),
           const SizedBox(height: 12),
           _LanguageChoice(
-            label: 'Hindi',
-            nativeLabel: 'हिंदी',
-            selected: selected == 'Hindi',
-            onTap: () => setState(() => selected = 'Hindi'),
+            key: const Key('language-hi'),
+            language: AppLanguages.hindi,
+            selected: selectedCode == AppLanguages.hindi.locale.languageCode,
+            onTap: () => AppLocaleScope.of(
+              context,
+            ).onLocaleChanged(AppLanguages.hindi.locale),
           ),
           const SizedBox(height: 12),
           _LanguageChoice(
-            label: 'Marathi',
-            nativeLabel: 'मराठी',
-            selected: selected == 'Marathi',
-            onTap: () => setState(() => selected = 'Marathi'),
+            key: const Key('language-mr'),
+            language: AppLanguages.marathi,
+            selected: selectedCode == AppLanguages.marathi.locale.languageCode,
+            onTap: () => AppLocaleScope.of(
+              context,
+            ).onLocaleChanged(AppLanguages.marathi.locale),
           ),
           const SizedBox(height: 12),
           _LanguageChoice(
-            label: 'Bengali',
-            nativeLabel: 'বাংলা',
-            selected: selected == 'Bengali',
-            onTap: () => setState(() => selected = 'Bengali'),
+            key: const Key('language-bn'),
+            language: AppLanguages.bengali,
+            selected: selectedCode == AppLanguages.bengali.locale.languageCode,
+            onTap: () => AppLocaleScope.of(
+              context,
+            ).onLocaleChanged(AppLanguages.bengali.locale),
           ),
           const SizedBox(height: 42),
           PrimaryButton(
-            label: 'Continue',
+            label: strings.continueLabel,
             onPressed: () =>
                 openScreen(context, const SaffronRoleSelectScreen()),
           ),
@@ -131,14 +135,13 @@ class _LanguageScreenState extends State<LanguageScreen> {
 
 class _LanguageChoice extends StatelessWidget {
   const _LanguageChoice({
-    required this.label,
-    required this.nativeLabel,
+    super.key,
+    required this.language,
     required this.selected,
     required this.onTap,
   });
 
-  final String label;
-  final String nativeLabel;
+  final AppLanguage language;
   final bool selected;
   final VoidCallback onTap;
 
@@ -159,11 +162,10 @@ class _LanguageChoice extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  nativeLabel,
+                  language.nativeName,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              Text(label, style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(width: 12),
               Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 Future<T?> openScreen<T>(BuildContext context, Widget screen) =>
@@ -73,10 +74,16 @@ class BackHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        Text(
+          context.l10n.tr(title),
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
-          Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
+          Text(
+            context.l10n.tr(subtitle!),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         ],
       ],
     );
@@ -104,7 +111,7 @@ class StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        label,
+        context.l10n.tr(label),
         style: TextStyle(
           color: color,
           fontSize: 12,
@@ -140,13 +147,13 @@ class PrimaryButton extends StatelessWidget {
           ? FilledButton(
               onPressed: onPressed,
               style: buttonStyle,
-              child: Text(label),
+              child: Text(context.l10n.tr(label)),
             )
           : FilledButton.icon(
               onPressed: onPressed,
               style: buttonStyle,
               icon: Icon(icon, size: 19),
-              label: Text(label),
+              label: Text(context.l10n.tr(label)),
             ),
     );
   }
@@ -180,7 +187,7 @@ class SecondaryButton extends StatelessWidget {
           ),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
-        child: Text(label),
+        child: Text(context.l10n.tr(label)),
       ),
     );
   }
@@ -230,7 +237,7 @@ class ActionTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color iconColor;
   final Color iconBackground;
   final Widget? trailing;
@@ -265,7 +272,7 @@ class ActionTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      context.l10n.tr(title),
                       style: Theme.of(
                         context,
                       ).textTheme.titleMedium?.copyWith(fontSize: 14),
@@ -273,7 +280,7 @@ class ActionTile extends StatelessWidget {
                     if (subtitle != null) ...[
                       const SizedBox(height: 3),
                       Text(
-                        subtitle!,
+                        context.l10n.tr(subtitle!),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -303,7 +310,12 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+        Expanded(
+          child: Text(
+            context.l10n.tr(title),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
         ?trailing,
       ],
     );
@@ -340,7 +352,7 @@ class LabeledField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          context.l10n.tr(label),
           style: const TextStyle(
             color: AppColors.muted,
             fontSize: 12,
@@ -356,7 +368,7 @@ class LabeledField extends StatelessWidget {
           maxLines: maxLines,
           obscureText: obscureText,
           decoration: InputDecoration(
-            hintText: hint,
+            hintText: hint == null ? null : context.l10n.tr(hint!),
             suffixIcon: icon == null
                 ? null
                 : Icon(icon, size: 20, color: AppColors.muted),
@@ -388,26 +400,65 @@ class DashboardBottomNav extends StatelessWidget {
           selectedIndex: index,
           height: 68,
           onDestinationSelected: onSelected,
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: context.l10n.tr('navHome'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.assignment_outlined),
-              selectedIcon: Icon(Icons.assignment_rounded),
-              label: 'Cases',
+              icon: const Icon(Icons.assignment_outlined),
+              selectedIcon: const Icon(Icons.assignment_rounded),
+              label: context.l10n.tr('navCases'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.location_on_outlined),
-              selectedIcon: Icon(Icons.location_on_rounded),
-              label: 'Map',
+              icon: const Icon(Icons.location_on_outlined),
+              selectedIcon: const Icon(Icons.location_on_rounded),
+              label: context.l10n.tr('navMap'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded),
+              label: context.l10n.tr('navProfile'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    required this.title,
+    required this.message,
+    super.key,
+    this.icon = Icons.inbox_outlined,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 26),
+        child: Column(
+          children: [
+            Icon(icon, size: 38, color: AppColors.muted),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n.tr(title),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              context.l10n.tr(message),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
@@ -9,6 +10,48 @@ class SaffronRoleSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.l10n;
+    return _SaffronPage(
+      title: strings.appName,
+      subtitle: strings.accessSubtitle,
+      showBack: false,
+      children: [
+        Text(strings.continueAs, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(
+          strings.choosePortal,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 18),
+        _RoleCard(
+          icon: Icons.groups_rounded,
+          title: strings.family,
+          subtitle: strings.familySubtitle,
+          onTap: () => openScreen(context, const FamilyLoginScreen()),
+        ),
+        const SizedBox(height: 10),
+        _RoleCard(
+          icon: Icons.person_rounded,
+          title: strings.individual,
+          subtitle: strings.individualSubtitle,
+          onTap: () => openScreen(context, const IndividualLoginScreen()),
+        ),
+        const SizedBox(height: 10),
+        _RoleCard(
+          icon: Icons.badge_rounded,
+          title: strings.departmentOfficial,
+          subtitle: strings.departmentSubtitle,
+          onTap: () => openScreen(context, const DepartmentLoginScreen()),
+        ),
+        const SizedBox(height: 18),
+        SurfaceCard(
+          color: AppColors.orangeSoft,
+          child: Text(
+            strings.securityNotice,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
     return _SaffronPage(
       badge: 'SAFFRON ACCESS',
       title: 'Kumbh Connect',
@@ -76,6 +119,30 @@ class FamilyLoginScreen extends StatelessWidget {
   const FamilyLoginScreen({super.key});
 
   @override
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('familyLogin'),
+    subtitle: context.l10n.tr('familyLoginSubtitle'),
+    children: [
+      const _SaffronField(
+        labelKey: 'registeredMobile',
+        keyboardType: TextInputType.phone,
+      ),
+      const _SaffronField(
+        labelKey: 'familyIdOrEmail',
+        keyboardType: TextInputType.emailAddress,
+      ),
+      const _SaffronField(labelKey: 'password', obscureText: true),
+      PrimaryButton(
+        label: 'logIn',
+        onPressed: () => _openDashboard(context, const FamilyDashboard()),
+      ),
+      SecondaryButton(
+        label: 'createFamilyAccount',
+        onPressed: () => openScreen(context, const FamilySignUpScreen()),
+      ),
+      _ForgotPasswordButton(onPressed: () => _showRecoveryMessage(context)),
+    ],
+  );
   Widget build(BuildContext context) {
     return _SaffronPage(
       badge: 'FAMILY',
@@ -126,209 +193,116 @@ class IndividualLoginScreen extends StatelessWidget {
   const IndividualLoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'INDIVIDUAL',
-      title: 'Individual Login',
-      subtitle: 'For pilgrims, volunteers, and individual users.',
-      child: Column(
-        children: [
-          const _SaffronField(
-            label: 'Mobile number',
-            initialValue: '+91 8700000048',
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Email address',
-            initialValue: 'user.demo@kumbh.in',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Password',
-            initialValue: 'kumbhconnect',
-            obscureText: true,
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Log In',
-            onPressed: () =>
-                _openDashboard(context, const IndividualDashboard()),
-          ),
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Create Individual Account',
-            onPressed: () =>
-                openScreen(context, const IndividualSignUpScreen()),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () => _showRecovery(context),
-              child: const Text('Forgot password?'),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('individualLogin'),
+    subtitle: context.l10n.tr('individualLoginSubtitle'),
+    children: [
+      const _SaffronField(
+        labelKey: 'mobileNumber',
+        keyboardType: TextInputType.phone,
       ),
-    );
-  }
+      const _SaffronField(
+        labelKey: 'emailAddress',
+        keyboardType: TextInputType.emailAddress,
+      ),
+      const _SaffronField(labelKey: 'password', obscureText: true),
+      PrimaryButton(
+        label: 'logIn',
+        onPressed: () => _openDashboard(context, const IndividualDashboard()),
+      ),
+      SecondaryButton(
+        label: 'createIndividualAccount',
+        onPressed: () => openScreen(context, const IndividualSignUpScreen()),
+      ),
+      _ForgotPasswordButton(onPressed: () => _showRecoveryMessage(context)),
+    ],
+  );
 }
 
 class DepartmentLoginScreen extends StatelessWidget {
   const DepartmentLoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'DEPARTMENT',
-      title: 'Official Login',
-      subtitle: 'Lost & Found control-desk access.',
-      child: Column(
-        children: [
-          const _SaffronField(
-            label: 'Official ID',
-            initialValue: 'LF-PRY-2048',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Department email',
-            initialValue: 'desk.prayagraj@kumbh.in',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Password',
-            initialValue: 'secureaccess',
-            obscureText: true,
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Secure Log In',
-            onPressed: () => _openDashboard(context, const StaffDashboard()),
-          ),
-          const SizedBox(height: 18),
-          const SurfaceCard(
-            color: Color(0xFFFFECD2),
-            padding: EdgeInsets.all(13),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.lock_outline_rounded,
-                  color: AppColors.orange,
-                  size: 18,
-                ),
-                SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Authorized officials only. Login activity is monitored for operational security.',
-                    style: TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 11,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('officialLogin'),
+    subtitle: context.l10n.tr('officialLoginSubtitle'),
+    children: [
+      const _SaffronField(labelKey: 'officialId'),
+      const _SaffronField(
+        labelKey: 'departmentEmail',
+        keyboardType: TextInputType.emailAddress,
       ),
-    );
-  }
+      const _SaffronField(labelKey: 'password', obscureText: true),
+      PrimaryButton(
+        label: 'secureLogIn',
+        onPressed: () => _openDashboard(context, const StaffDashboard()),
+      ),
+      const SurfaceCard(
+        color: AppColors.orangeSoft,
+        child: _LocalizedBody('officialAccessNotice'),
+      ),
+    ],
+  );
 }
 
 class FamilySignUpScreen extends StatelessWidget {
   const FamilySignUpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'STEP 1 OF 3',
-      title: 'Create Family Account',
-      subtitle: 'Register the family head first.',
-      child: Column(
-        children: [
-          const _SaffronField(
-            label: 'Family head name',
-            initialValue: 'Aman Sharma',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Mobile number',
-            initialValue: '+91 9800000021',
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(label: 'Email', initialValue: 'family@demo.in'),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Create password',
-            initialValue: 'kumbhconnect',
-            obscureText: true,
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Continue',
-            onPressed: () => openScreen(context, const FamilyDetailsScreen()),
-          ),
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Back to Family Login',
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('createFamilyAccount'),
+    subtitle: context.l10n.tr('registerFamilyHead'),
+    children: [
+      const _SaffronField(labelKey: 'familyHeadName'),
+      const _SaffronField(
+        labelKey: 'mobileNumber',
+        keyboardType: TextInputType.phone,
       ),
-    );
-  }
+      const _SaffronField(
+        labelKey: 'email',
+        keyboardType: TextInputType.emailAddress,
+      ),
+      const _SaffronField(labelKey: 'createPassword', obscureText: true),
+      PrimaryButton(
+        label: 'continueLabel',
+        onPressed: () => openScreen(context, const FamilyDetailsScreen()),
+      ),
+      SecondaryButton(
+        label: 'backToFamilyLogin',
+        onPressed: () => Navigator.maybePop(context),
+      ),
+    ],
+  );
 }
 
 class FamilyDetailsScreen extends StatelessWidget {
   const FamilyDetailsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'STEP 2 OF 3',
-      title: 'Family Information',
-      subtitle: 'Tell us about your family group.',
-      child: Column(
-        children: [
-          const _SaffronField(
-            label: 'Family / group name',
-            initialValue: 'Sharma Family',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Total members',
-            initialValue: '6',
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Emergency contact',
-            initialValue: '+91 9810000040',
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Current camp / area',
-            initialValue: 'Sector 18, Kumbh Mela',
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Continue',
-            onPressed: () =>
-                openScreen(context, const AddFamilyMembersScreen()),
-          ),
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Back',
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('familyInformation'),
+    subtitle: context.l10n.tr('familyInformationSubtitle'),
+    children: [
+      const _SaffronField(labelKey: 'familyGroupName'),
+      const _SaffronField(
+        labelKey: 'totalMembers',
+        keyboardType: TextInputType.number,
       ),
-    );
-  }
+      const _SaffronField(
+        labelKey: 'emergencyContact',
+        keyboardType: TextInputType.phone,
+      ),
+      const _SaffronField(labelKey: 'currentCampArea'),
+      PrimaryButton(
+        label: 'continueLabel',
+        onPressed: () => openScreen(context, const AddFamilyMembersScreen()),
+      ),
+      SecondaryButton(
+        label: 'back',
+        onPressed: () => Navigator.maybePop(context),
+      ),
+    ],
+  );
 }
 
 class AddFamilyMembersScreen extends StatefulWidget {
@@ -339,176 +313,131 @@ class AddFamilyMembersScreen extends StatefulWidget {
 }
 
 class _AddFamilyMembersScreenState extends State<AddFamilyMembersScreen> {
-  final members = <({String name, String detail})>[
-    (name: 'Sita Sharma', detail: 'Age 50 · Mother'),
-    (name: 'Aarya Sharma', detail: 'Age 24 · Son'),
-  ];
+  final List<String> members = [];
 
-  Future<void> addMember() async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
+  Future<void> _openMemberDialog({int? index}) async {
+    final controller = TextEditingController(
+      text: index == null ? '' : members[index],
+    );
+    final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add family member'),
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          context.l10n.tr(
+            index == null ? 'addFamilyMember' : 'editFamilyMember',
+          ),
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Full name'),
+          decoration: InputDecoration(hintText: context.l10n.tr('memberName')),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.l10n.tr('cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Add'),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(context.l10n.tr(index == null ? 'add' : 'save')),
           ),
         ],
       ),
     );
     controller.dispose();
-    if (name != null && name.isNotEmpty && mounted) {
-      setState(() => members.add((name: name, detail: 'Member profile')));
-    }
-  }
-
-  Future<void> editMember(({String name, String detail}) member) async {
-    final controller = TextEditingController(text: member.name);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit family member'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Full name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    if (!mounted || result == null || result.isEmpty) return;
+    setState(
+      () => index == null ? members.add(result) : members[index] = result,
     );
-    controller.dispose();
-    if (name != null && name.isNotEmpty && mounted) {
-      final index = members.indexOf(member);
-      if (index >= 0) {
-        setState(() => members[index] = (name: name, detail: member.detail));
-      }
-    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'STEP 3 OF 3',
-      title: 'Add Family Members',
-      subtitle: 'Add profiles so reports can be submitted faster.',
-      child: Column(
-        children: [
-          for (final member in members) ...[
-            _MemberRegistrationCard(
-              name: member.name,
-              detail: member.detail,
-              onEdit: () => editMember(member),
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('addFamilyMembers'),
+    subtitle: context.l10n.tr('addFamilyMembersSubtitle'),
+    children: [
+      if (members.isEmpty)
+        const EmptyState(
+          title: 'noFamilyMembers',
+          message: 'addMembersEmptyMessage',
+          icon: Icons.group_add_outlined,
+        )
+      else
+        for (var index = 0; index < members.length; index++) ...[
+          ActionTile(
+            icon: Icons.person_outline_rounded,
+            title: members[index],
+            trailing: TextButton(
+              onPressed: () => _openMemberDialog(index: index),
+              child: Text(context.l10n.tr('edit')),
             ),
-            const SizedBox(height: 12),
-          ],
-          SecondaryButton(label: '+  Add Another Member', onPressed: addMember),
-          const SizedBox(height: 12),
-          PrimaryButton(
-            label: 'Finish Registration',
-            onPressed: () =>
-                openScreen(context, const FamilyRegisteredScreen()),
+            onTap: () => _openMemberDialog(index: index),
           ),
+          const SizedBox(height: 10),
         ],
+      SecondaryButton(label: 'addAnotherMember', onPressed: _openMemberDialog),
+      PrimaryButton(
+        label: 'finishRegistration',
+        onPressed: () => openScreen(context, const FamilyRegisteredScreen()),
       ),
-    );
-  }
+    ],
+  );
 }
 
 class FamilyRegisteredScreen extends StatelessWidget {
   const FamilyRegisteredScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'COMPLETE',
-      title: 'Family Registered',
-      subtitle: 'Your group is ready for Kumbh Connect.',
-      child: Column(
-        children: [
-          const _SuccessPanel(
-            title: 'Registration complete',
-            description: 'Your family group is ready. You can report a registered member missing without re-entering their core details.',
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Go to Family Dashboard',
-            onPressed: () => _openDashboard(context, const FamilyDashboard()),
-          ),
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Add Members Later',
-            onPressed: () => _openDashboard(context, const FamilyDashboard()),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('familyRegistered'),
+    subtitle: context.l10n.tr('familyRegisteredSubtitle'),
+    children: [
+      const _SuccessPanel(
+        titleKey: 'registrationComplete',
+        messageKey: 'registrationCompleteMessage',
       ),
-    );
-  }
+      PrimaryButton(
+        label: 'goToFamilyDashboard',
+        onPressed: () => _openDashboard(context, const FamilyDashboard()),
+      ),
+      SecondaryButton(
+        label: 'addMembersLater',
+        onPressed: () => _openDashboard(context, const FamilyDashboard()),
+      ),
+    ],
+  );
 }
 
 class IndividualSignUpScreen extends StatelessWidget {
   const IndividualSignUpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'STEP 1 OF 2',
-      title: 'Create Individual Account',
-      subtitle: 'Set up your personal Kumbh Connect profile.',
-      child: Column(
-        children: [
-          const _SaffronField(label: 'Full name', initialValue: 'Aruna Kumar'),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Mobile number',
-            initialValue: '+91 9700000040',
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Email',
-            initialValue: 'aruna.demo@kumbh.in',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Create password',
-            initialValue: 'kumbhconnect',
-            obscureText: true,
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Continue',
-            onPressed: () =>
-                openScreen(context, const IndividualPersonalDetailsScreen()),
-          ),
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Back to Login',
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('createIndividualAccount'),
+    subtitle: context.l10n.tr('createIndividualSubtitle'),
+    children: [
+      const _SaffronField(labelKey: 'fullName'),
+      const _SaffronField(
+        labelKey: 'mobileNumber',
+        keyboardType: TextInputType.phone,
       ),
-    );
-  }
+      const _SaffronField(
+        labelKey: 'email',
+        keyboardType: TextInputType.emailAddress,
+      ),
+      const _SaffronField(labelKey: 'createPassword', obscureText: true),
+      PrimaryButton(
+        label: 'continueLabel',
+        onPressed: () =>
+            openScreen(context, const IndividualPersonalDetailsScreen()),
+      ),
+      SecondaryButton(
+        label: 'backToLogin',
+        onPressed: () => Navigator.maybePop(context),
+      ),
+    ],
+  );
 }
 
 class IndividualPersonalDetailsScreen extends StatefulWidget {
@@ -521,431 +450,213 @@ class IndividualPersonalDetailsScreen extends StatefulWidget {
 
 class _IndividualPersonalDetailsScreenState
     extends State<IndividualPersonalDetailsScreen> {
-  String gender = 'Male';
-  bool photoAdded = false;
+  String? gender;
+  bool photoSelected = false;
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'STEP 2 OF 2',
-      title: 'Personal Details',
-      subtitle: 'These details help in emergency identification.',
-      child: Column(
-        children: [
-          const _SaffronField(
-            label: 'Age',
-            initialValue: '32',
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Gender',
-                style: TextStyle(
-                  color: AppColors.orange,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('personalDetails'),
+    subtitle: context.l10n.tr('personalDetailsSubtitle'),
+    children: [
+      const _SaffronField(labelKey: 'age', keyboardType: TextInputType.number),
+      DropdownButtonFormField<String>(
+        initialValue: gender,
+        decoration: InputDecoration(labelText: context.l10n.tr('gender')),
+        items: ['male', 'female', 'other']
+            .map(
+              (key) => DropdownMenuItem(
+                value: key,
+                child: Text(context.l10n.tr(key)),
               ),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: gender,
-                items:
-                    const ['Female', 'Male', 'Non-binary', 'Prefer not to say']
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(value),
-                          ),
-                        )
-                        .toList(),
-                onChanged: (value) => setState(() => gender = value ?? gender),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'City / state',
-            initialValue: 'Dehradun, Uttarakhand',
-          ),
-          const SizedBox(height: 14),
-          const _SaffronField(
-            label: 'Emergency contact',
-            initialValue: '+91 9900000020',
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 14),
-          Material(
-            color: AppColors.orangeSoft,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              onTap: () => setState(() => photoAdded = true),
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 15,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      photoAdded
-                          ? Icons.check_circle_rounded
-                          : Icons.add_rounded,
-                      color: photoAdded ? AppColors.green : AppColors.orange,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      photoAdded
-                          ? 'Profile photo added'
-                          : 'Upload profile photo',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Complete Registration',
-            onPressed: () =>
-                openScreen(context, const IndividualAccountCreatedScreen()),
-          ),
-        ],
+            )
+            .toList(),
+        onChanged: (value) => setState(() => gender = value),
       ),
-    );
-  }
+      const _SaffronField(labelKey: 'cityState'),
+      const _SaffronField(
+        labelKey: 'emergencyContact',
+        keyboardType: TextInputType.phone,
+      ),
+      ActionTile(
+        icon: photoSelected
+            ? Icons.check_circle_rounded
+            : Icons.add_a_photo_outlined,
+        title: photoSelected ? 'photoSelected' : 'uploadProfilePhoto',
+        subtitle: 'photoOptional',
+        onTap: () => setState(() => photoSelected = true),
+      ),
+      PrimaryButton(
+        label: 'completeRegistration',
+        onPressed: () =>
+            openScreen(context, const IndividualAccountCreatedScreen()),
+      ),
+    ],
+  );
 }
 
 class IndividualAccountCreatedScreen extends StatelessWidget {
   const IndividualAccountCreatedScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _SaffronPage(
-      badge: 'COMPLETE',
-      title: 'Account Created',
-      subtitle: 'Your individual profile is ready.',
-      child: Column(
-        children: [
-          const _SuccessPanel(
-            title: 'Welcome to Kumbh Connect',
-            description: 'You can now report a missing person, submit a found-person report, and track case updates.',
-          ),
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Go to Individual Dashboard',
-            onPressed: () =>
-                _openDashboard(context, const IndividualDashboard()),
-          ),
-          const SizedBox(height: 10),
-          SecondaryButton(
-            label: 'Back to Login',
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
+  Widget build(BuildContext context) => _SaffronPage(
+    title: context.l10n.tr('accountCreated'),
+    subtitle: context.l10n.tr('accountCreatedSubtitle'),
+    children: [
+      const _SuccessPanel(
+        titleKey: 'welcomeToApp',
+        messageKey: 'accountReadyMessage',
       ),
-    );
-  }
+      PrimaryButton(
+        label: 'goToIndividualDashboard',
+        onPressed: () => _openDashboard(context, const IndividualDashboard()),
+      ),
+      SecondaryButton(
+        label: 'backToLogin',
+        onPressed: () => Navigator.maybePop(context),
+      ),
+    ],
+  );
 }
 
 class _SaffronPage extends StatelessWidget {
   const _SaffronPage({
-    required this.badge,
     required this.title,
     required this.subtitle,
-    required this.child,
+    required this.children,
+    this.showBack = true,
   });
-
-  final String badge;
   final String title;
   final String subtitle;
-  final Widget child;
+  final List<Widget> children;
+  final bool showBack;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF77E44),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      badge,
-                      style: const TextStyle(
-                        color: AppColors.orange,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: .25,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                child: child,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KumbhPage(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showBack)
+          IconButton(
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+        const SizedBox(height: 10),
+        Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 4),
+        Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 28),
+        for (final child in children) ...[child, const SizedBox(height: 12)],
+      ],
+    ),
+  );
 }
 
-class _AccessRoleCard extends StatelessWidget {
-  const _AccessRoleCard({
+class _SaffronField extends StatelessWidget {
+  const _SaffronField({
+    required this.labelKey,
+    this.keyboardType,
+    this.obscureText = false,
+  });
+  final String labelKey;
+  final TextInputType? keyboardType;
+  final bool obscureText;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    keyboardType: keyboardType,
+    obscureText: obscureText,
+    decoration: InputDecoration(labelText: context.l10n.tr(labelKey)),
+  );
+}
+
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
-
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        side: const BorderSide(color: AppColors.border),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: const BoxDecoration(
-                  color: AppColors.orange,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: AppColors.orange,
-                        fontSize: 10,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.orange),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SaffronField extends StatelessWidget {
-  const _SaffronField({
-    required this.label,
-    required this.initialValue,
-    this.keyboardType,
-    this.obscureText = false,
-  });
-
-  final String label;
-  final String initialValue;
-  final TextInputType? keyboardType;
-  final bool obscureText;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.orange,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextFormField(
-          initialValue: initialValue,
-          keyboardType: keyboardType,
-          obscureText: obscureText,
-          decoration: const InputDecoration(isDense: true),
-        ),
-      ],
-    );
-  }
-}
-
-class _MemberRegistrationCard extends StatelessWidget {
-  const _MemberRegistrationCard({
-    required this.name,
-    required this.detail,
-    required this.onEdit,
-  });
-
-  final String name;
-  final String detail;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    return SurfaceCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.orange,
-            foregroundColor: Colors.white,
-            child: Text(
-              name.substring(0, 1),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  detail,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          TextButton(onPressed: onEdit, child: const Text('Edit')),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ActionTile(
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    iconColor: AppColors.orange,
+    iconBackground: AppColors.orangeSoft,
+    onTap: onTap,
+  );
 }
 
 class _SuccessPanel extends StatelessWidget {
-  const _SuccessPanel({required this.title, required this.description});
-
-  final String title;
-  final String description;
+  const _SuccessPanel({required this.titleKey, required this.messageKey});
+  final String titleKey;
+  final String messageKey;
 
   @override
-  Widget build(BuildContext context) {
-    return SurfaceCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: const BoxDecoration(
-              color: AppColors.orange,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.check_rounded,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Text(description, style: Theme.of(context).textTheme.bodyMedium),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SurfaceCard(
+    child: Column(
+      children: [
+        const Icon(
+          Icons.check_circle_rounded,
+          size: 48,
+          color: AppColors.green,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          context.l10n.tr(titleKey),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          context.l10n.tr(messageKey),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ],
+    ),
+  );
+}
+
+class _ForgotPasswordButton extends StatelessWidget {
+  const _ForgotPasswordButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerRight,
+    child: TextButton(
+      onPressed: onPressed,
+      child: Text(context.l10n.tr('forgotPassword')),
+    ),
+  );
+}
+
+class _LocalizedBody extends StatelessWidget {
+  const _LocalizedBody(this.keyName);
+  final String keyName;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    context.l10n.tr(keyName),
+    style: Theme.of(context).textTheme.bodySmall,
+  );
+}
+
+void _showRecoveryMessage(BuildContext context) {
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(context.l10n.tr('recoverySent'))));
 }
 
 void _openDashboard(BuildContext context, Widget dashboard) {
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => dashboard),
     (_) => false,
-  );
-}
-
-void _showRecovery(BuildContext context) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Password recovery instructions sent.')),
   );
 }
