@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../localization/app_localizations.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
+import 'dashboards.dart';
 
 // Rebrand-friendly color tokens for this screen.
 const Color sangamBackgroundTop = Color(0xFFFFFCF5);
@@ -41,10 +44,12 @@ class _SangamSplashScreenState extends State<SangamSplashScreen>
   late final Animation<Offset> _wordmarkSlide;
   late final Animation<double> _heartProgress;
   late final Animation<double> _heartOpacity;
+  late Future<bool> _authCheckFuture;
 
   @override
   void initState() {
     super.initState();
+    _authCheckFuture = context.read<AuthService>().checkAuthStatus();
     _controller = AnimationController(
       vsync: this,
       duration: sangamSplashDuration,
@@ -77,11 +82,28 @@ class _SangamSplashScreenState extends State<SangamSplashScreen>
     _controller.forward();
   }
 
-  void _handleAnimationStatus(AnimationStatus status) {
+  void _handleAnimationStatus(AnimationStatus status) async {
     if (status != AnimationStatus.completed || !mounted) return;
+    
+    final isLoggedIn = await _authCheckFuture;
+    final authService = context.read<AuthService>();
+    Widget targetScreen = widget.nextScreen;
+    
+    if (isLoggedIn) {
+      final role = authService.currentUserRole;
+      if (role == 'individual') {
+        targetScreen = const IndividualDashboard();
+      } else if (role == 'family_head') {
+        targetScreen = const FamilyDashboard();
+      } else if (role == 'lost_found' || role == 'admin') {
+        targetScreen = const StaffDashboard();
+      }
+    }
+
+    if (!mounted) return;
     Navigator.of(
       context,
-    ).pushReplacement(MaterialPageRoute(builder: (_) => widget.nextScreen));
+    ).pushReplacement(MaterialPageRoute(builder: (_) => targetScreen));
   }
 
   @override
