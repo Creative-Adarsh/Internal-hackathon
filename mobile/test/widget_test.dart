@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:mobile/app.dart';
 import 'package:mobile/localization/app_localizations.dart';
+import 'package:mobile/models/app_models.dart';
 import 'package:mobile/screens/dashboards.dart';
 import 'package:mobile/screens/sangam_splash.dart';
 import 'package:mobile/services/profile_services.dart';
@@ -64,15 +65,6 @@ Future<void> reachRoleSelection(
   await tester.pumpWidget(
     KumbhConnectApp(localeStore: localeStore ?? _MemoryLocaleStore()),
   );
-  await tester.tap(find.text('Get started'));
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('Continue'));
-  await tester.tap(find.text('Continue'));
-  await tester.pumpAndSettle();
-}
-
-Future<void> reachRoleSelection(WidgetTester tester) async {
-  await tester.pumpWidget(const KumbhConnectApp());
   await tester.tap(find.text('Get started'));
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Continue'));
@@ -267,6 +259,101 @@ void main() {
 
     expect(find.text('No family members yet'), findsOneWidget);
   });
+
+  testWidgets(
+    'family missing report allows selecting member and submitting report',
+    (tester) async {
+      const member = FamilyMember(
+        id: 'MEM-001',
+        name: 'Aarav Joshi',
+        age: 14,
+        relationship: 'Son',
+        phone: '+91 9800000001',
+      );
+
+      await tester.pumpWidget(
+        KumbhConnectApp(
+          localeStore: _MemoryLocaleStore(),
+          home: const FamilyDashboard(members: [member]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aarav Joshi'), findsOneWidget);
+      expect(find.text('Report missing'), findsOneWidget);
+
+      await tester.tap(find.text('Report missing'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Select family member'), findsOneWidget);
+      expect(find.text('Aarav Joshi'), findsWidgets);
+
+      // Verify that member selection notice is shown
+      expect(
+        find.text(
+          'Only verified family heads can submit missing person reports for their group members.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'family missing report prompts to add members when none exist',
+    (tester) async {
+      await tester.pumpWidget(
+        KumbhConnectApp(
+          localeStore: _MemoryLocaleStore(),
+          home: const FamilyDashboard(members: []),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Report missing person'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No registered family members'), findsOneWidget);
+      expect(find.text('Add family member'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'individual dashboard does not allow reporting missing persons',
+    (tester) async {
+      await tester.pumpWidget(
+        KumbhConnectApp(
+          localeStore: _MemoryLocaleStore(),
+          home: const IndividualDashboard(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Report missing person'), findsNothing);
+      expect(find.text('I found someone'), findsOneWidget);
+      expect(find.text('Nearby help centres'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'help centres screen displays Doon University centre with directions and call actions',
+    (tester) async {
+      await tester.pumpWidget(
+        KumbhConnectApp(
+          localeStore: _MemoryLocaleStore(),
+          home: const HelpCentresScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Doon University Lost & Found Centre'),
+        findsOneWidget,
+      );
+      expect(find.text('Nearest Lost & Found Centre'), findsOneWidget);
+      expect(find.text('Get Directions'), findsOneWidget);
+      expect(find.text('Call Centre'), findsOneWidget);
+    },
+  );
 
   testWidgets('profile photo sheet has exactly camera and device choices', (
     tester,

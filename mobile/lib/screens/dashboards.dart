@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/location_service.dart';
 import '../services/profile_services.dart';
 import '../services/report_service.dart';
 import '../theme/app_theme.dart';
@@ -17,29 +19,6 @@ import 'onboarding.dart';
 import 'profile_flow.dart';
 import 'report_flow.dart';
 import 'package:provider/provider.dart';
-
-class MapPoint {
-  const MapPoint({
-    required this.position,
-    required this.title,
-    this.subtitle,
-    this.icon = Icons.location_on_rounded,
-    this.color = AppColors.orange,
-  });
-
-  final LatLng position;
-  final String title;
-  final String? subtitle;
-  final IconData icon;
-  final Color color;
-}
-
-class FamilyMember {
-  const FamilyMember({required this.name, this.detail});
-
-  final String name;
-  final String? detail;
-}
 
 class FamilyDashboard extends StatefulWidget {
   const FamilyDashboard({
@@ -57,12 +36,36 @@ class FamilyDashboard extends StatefulWidget {
 
 class _FamilyDashboardState extends State<FamilyDashboard> {
   int index = 0;
+  late List<FamilyMember> _members = [...widget.members];
+  late final List<CaseRecord> _cases = [...widget.cases];
+
+  void _handleMemberAdded(FamilyMember member) {
+    setState(() => _members.add(member));
+  }
+
+  void _handleReportSubmitted(CaseRecord newCase) {
+    setState(() {
+      _cases.insert(0, newCase);
+      if (newCase.memberId != null) {
+        _members = _members.map((m) {
+          if (m.id == newCase.memberId || m.name == newCase.name) {
+            return m.copyWith(isMissing: true);
+          }
+          return m;
+        }).toList();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _FamilyHome(members: widget.members),
-      CasesContent(title: 'myFamilyCases', records: widget.cases),
+      _FamilyHome(
+        members: _members,
+        onMemberAdded: _handleMemberAdded,
+        onReportSubmitted: _handleReportSubmitted,
+      ),
+      CasesContent(title: 'myFamilyCases', records: _cases),
       const MapContent(title: 'familyMap'),
       const ProfileContent(roleKey: 'familyAccount'),
     ];
@@ -77,51 +80,122 @@ class _FamilyDashboardState extends State<FamilyDashboard> {
 }
 
 class _FamilyHome extends StatelessWidget {
-  const _FamilyHome({required this.members});
+  const _FamilyHome({
+    required this.members,
+    this.onMemberAdded,
+    this.onReportSubmitted,
+  });
+
   final List<FamilyMember> members;
+  final ValueChanged<FamilyMember>? onMemberAdded;
+  final ValueChanged<CaseRecord>? onReportSubmitted;
+
+  void _openMissingReport(BuildContext context, {FamilyMember? member}) {
+    openScreen(
+      context,
+      MissingDetailsScreen(
+        isFamily: true,
+        members: members,
+        preselectedMember: member,
+        onMemberAdded: onMemberAdded,
+        onReportSubmitted: onReportSubmitted,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.l10n;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          context.l10n.tr('familyDashboard'),
+          strings.tr('familyDashboard'),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 4),
         Text(
-          context.l10n.tr('familyDashboardSubtitle'),
+          strings.tr('familyDashboardSubtitle'),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         SurfaceCard(
           color: AppColors.orangeSoft,
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                context.l10n.tr('someoneMissing'),
-                style: Theme.of(context).textTheme.titleLarge,
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      color: AppColors.orange,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.campaign_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      strings.tr('someoneMissing'),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
-                context.l10n.tr('createReportPrompt'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => openScreen(
-                  context,
-                  const MissingDetailsScreen(isFamily: true),
+                strings.tr('createReportPrompt'),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.ink,
                 ),
-                child: Text(context.l10n.tr('reportMissingPerson')),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                strings.tr('onlyFamilyCanReportNotice'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: 'reportMissingPerson',
+                icon: Icons.person_search_rounded,
+                onPressed: () => _openMissingReport(context),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        const SectionTitle('familyMembers'),
+        const SizedBox(height: 26),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              strings.tr('familyMembers'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            TextButton.icon(
+              onPressed: () => openScreen(
+                context,
+                MembersScreen(
+                  initialMembers: members,
+                  onMemberAdded: onMemberAdded,
+                  onReportMissing: (member) =>
+                      _openMissingReport(context, member: member),
+                ),
+              ),
+              icon: const Icon(Icons.manage_accounts_outlined, size: 16),
+              label: Text(strings.tr('manageMembers')),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         if (members.isEmpty)
           const EmptyState(
@@ -131,11 +205,78 @@ class _FamilyHome extends StatelessWidget {
           )
         else
           for (final member in members) ...[
-            ActionTile(
-              icon: Icons.person_outline_rounded,
-              title: member.name,
-              subtitle: member.detail,
-              onTap: () {},
+            SurfaceCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: member.isMissing
+                        ? AppColors.redSoft
+                        : AppColors.blueSoft,
+                    child: Icon(
+                      Icons.person_rounded,
+                      color: member.isMissing ? AppColors.red : AppColors.navy,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          member.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          [
+                            if (member.relationship != null &&
+                                member.relationship!.isNotEmpty)
+                              member.relationship,
+                            if (member.age != null) '${member.age} yrs',
+                            if (member.detail != null &&
+                                member.detail!.isNotEmpty)
+                              member.detail,
+                          ].join(' • '),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (member.isMissing)
+                    const StatusPill(
+                      'reportedMissing',
+                      color: AppColors.red,
+                      background: AppColors.redSoft,
+                    )
+                  else
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        side: const BorderSide(color: AppColors.orange),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () =>
+                          _openMissingReport(context, member: member),
+                      child: Text(
+                        strings.tr('reportMemberMissing'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.orange,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
           ],
@@ -158,13 +299,6 @@ class _FamilyHome extends StatelessWidget {
           icon: Icons.local_hospital_outlined,
           title: 'helpCentres',
           onTap: () => openScreen(context, const HelpCentresScreen()),
-        ),
-        const SizedBox(height: 9),
-        ActionTile(
-          icon: Icons.group_outlined,
-          title: 'manageMembers',
-          onTap: () =>
-              openScreen(context, MembersScreen(initialMembers: members)),
         ),
       ],
     );
@@ -235,28 +369,42 @@ class _IndividualHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.l10n;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          context.l10n.tr('individualDashboard'),
+          strings.tr('individualDashboard'),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 4),
         Text(
-          context.l10n.tr('howCanWeHelp'),
+          strings.tr('howCanWeHelp'),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: 28),
-        ActionTile(
-          icon: Icons.campaign_outlined,
-          title: 'reportMissingPerson',
-          subtitle: 'submitMissingCase',
-          iconColor: AppColors.orange,
-          iconBackground: AppColors.orangeSoft,
-          onTap: () => openScreen(context, const MissingDetailsScreen()),
+        const SizedBox(height: 24),
+        SurfaceCard(
+          color: AppColors.blueSoft,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline_rounded, color: AppColors.navy, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  strings.tr('onlyFamilyCanReportNotice'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.navy,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 20),
         ActionTile(
           icon: Icons.person_search_outlined,
           title: 'foundSomeone',
@@ -571,6 +719,49 @@ class CasesContent extends StatelessWidget {
   }
 }
 
+class MapPoint {
+  const MapPoint({
+    required this.position,
+    required this.title,
+    this.subtitle,
+    this.icon = Icons.location_on_rounded,
+    this.color = AppColors.orange,
+    this.phone,
+    this.isLiveLocation = false,
+    this.isCentre = false,
+  });
+
+  final LatLng position;
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final Color color;
+  final String? phone;
+  final bool isLiveLocation;
+  final bool isCentre;
+
+  static const doonUniversity = MapPoint(
+    position: LatLng(30.2664, 78.0435),
+    title: 'doonUniversityCentre',
+    subtitle: 'doonUniversityAddress',
+    icon: Icons.local_hospital_rounded,
+    color: AppColors.orange,
+    phone: '+911352533105',
+    isCentre: true,
+  );
+
+  static const defaultLiveLocation = MapPoint(
+    position: LatLng(30.2692, 78.0415),
+    title: 'yourLiveLocation',
+    subtitle: 'Dehradun, Uttarakhand',
+    icon: Icons.my_location_rounded,
+    color: AppColors.navy,
+    isLiveLocation: true,
+  );
+
+  static const defaultPoints = [doonUniversity, defaultLiveLocation];
+}
+
 class MapScreen extends StatelessWidget {
   const MapScreen({required this.title, super.key, this.points = const []});
   final String title;
@@ -604,40 +795,135 @@ class MapContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectivePoints = points.isEmpty ? MapPoint.defaultPoints : points;
+    final strings = context.l10n;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showHeader) ...[
           Text(
-            context.l10n.tr(title),
+            strings.tr(title),
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 4),
           Text(
-            context.l10n.tr('mapRealDataSubtitle'),
+            strings.tr('mapRealDataSubtitle'),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 24),
         ],
-        MapCanvas(height: 400, markers: points),
-        if (points.isEmpty) ...[
-          const SizedBox(height: 18),
-          const EmptyState(
-            title: 'noMapLocations',
-            message: 'mapEmptyMessage',
-            icon: Icons.location_off_outlined,
-          ),
-        ] else
-          for (final point in points) ...[
-            const SizedBox(height: 10),
-            ActionTile(
-              icon: point.icon,
-              title: point.title,
-              subtitle: point.subtitle,
-              iconColor: point.color,
-              onTap: () {},
+        MapCanvas(height: 380, markers: effectivePoints),
+        const SizedBox(height: 18),
+        for (final point in effectivePoints) ...[
+          SurfaceCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: point.isLiveLocation
+                          ? AppColors.blueSoft
+                          : AppColors.orangeSoft,
+                      child: Icon(
+                        point.icon,
+                        color: point.isLiveLocation
+                            ? AppColors.navy
+                            : AppColors.orange,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            strings.tr(point.title),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (point.subtitle != null) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              strings.tr(point.subtitle!),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (point.isCentre)
+                      const StatusPill(
+                        'nearestCentre',
+                        color: AppColors.orange,
+                        background: AppColors.orangeSoft,
+                      )
+                    else if (point.isLiveLocation)
+                      const StatusPill(
+                        'yourLiveLocation',
+                        color: AppColors.navy,
+                        background: AppColors.blueSoft,
+                      ),
+                  ],
+                ),
+                if (point.isCentre) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.orange,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.directions_rounded, size: 18),
+                          label: Text(strings.tr('getDirections')),
+                          onPressed: () {
+                            final uri = Uri.parse(
+                              'https://www.google.com/maps/dir/?api=1&destination=${point.position.latitude},${point.position.longitude}',
+                            );
+                            launchUrl(uri, mode: LaunchMode.externalApplication);
+                          },
+                        ),
+                      ),
+                      if (point.phone != null) ...[
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: AppColors.navy),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.phone_rounded,
+                            size: 18,
+                            color: AppColors.navy,
+                          ),
+                          label: Text(
+                            strings.tr('callCentre'),
+                            style: const TextStyle(color: AppColors.navy),
+                          ),
+                          onPressed: () {
+                            final uri = Uri.parse('tel:${point.phone}');
+                            launchUrl(uri);
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
+          const SizedBox(height: 10),
+        ],
       ],
     );
   }
@@ -649,10 +935,13 @@ class MapCanvas extends StatefulWidget {
     this.height = 320,
     this.onPositionSelected,
     this.markers = const [],
+    this.locationService = const LocationService(),
   });
+
   final double height;
   final ValueChanged<LatLng>? onPositionSelected;
   final List<MapPoint> markers;
+  final LocationService locationService;
 
   @override
   State<MapCanvas> createState() => _MapCanvasState();
@@ -663,18 +952,63 @@ class _MapCanvasState extends State<MapCanvas> {
     'OSM_TILE_URL',
     defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   );
-  static const _neutralCenter = LatLng(0, 0);
+  static const _defaultCenter = LatLng(30.2664, 78.0435); // Doon University, Dehradun
+  final MapController _mapController = MapController();
+  StreamSubscription<LatLng>? _locationSubscription;
+  LatLng _liveLocation = LocationService.defaultFallbackLocation;
   LatLng? selectedPoint;
 
   @override
+  void initState() {
+    super.initState();
+    _locationSubscription = widget.locationService.getLiveLocationStream().listen(
+      (pos) {
+        if (mounted) {
+          setState(() => _liveLocation = pos);
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _locationSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _centerOnLiveLocation() {
+    _mapController.move(_liveLocation, 16);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final baseMarkers =
+        widget.markers.isEmpty ? MapPoint.defaultPoints : widget.markers;
+
+    // Dynamically update the live location marker position
+    final effectiveMarkers = baseMarkers.map((m) {
+      if (m.isLiveLocation) {
+        return MapPoint(
+          position: _liveLocation,
+          title: m.title,
+          subtitle: m.subtitle,
+          icon: m.icon,
+          color: m.color,
+          isLiveLocation: true,
+        );
+      }
+      return m;
+    }).toList();
+
     final mapMarkers = [
-      for (final point in widget.markers)
+      for (final point in effectiveMarkers)
         Marker(
           point: point.position,
-          width: 46,
-          height: 46,
-          child: _MapMarker(icon: point.icon, color: point.color),
+          width: point.isLiveLocation ? 50 : 46,
+          height: point.isLiveLocation ? 50 : 46,
+          child: point.isLiveLocation
+              ? _LiveLocationMarker()
+              : _MapMarker(icon: point.icon, color: point.color),
         ),
       if (selectedPoint != null)
         Marker(
@@ -687,45 +1021,105 @@ class _MapCanvasState extends State<MapCanvas> {
           ),
         ),
     ];
+
     return SizedBox(
       height: widget.height,
       width: double.infinity,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
-        child: FlutterMap(
-          options: MapOptions(
-            initialCenter: widget.markers.isEmpty
-                ? _neutralCenter
-                : widget.markers.first.position,
-            initialZoom: widget.markers.isEmpty ? 2 : 15,
-            minZoom: 2,
-            maxZoom: 19,
-            onTap: (_, point) {
-              setState(() => selectedPoint = point);
-              widget.onPositionSelected?.call(point);
-            },
-          ),
+        child: Stack(
           children: [
-            TileLayer(
-              urlTemplate: _tileUrl,
-              userAgentPackageName: 'org.sangam.mobile',
-              maxNativeZoom: 19,
+            FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: effectiveMarkers.isNotEmpty
+                    ? effectiveMarkers.first.position
+                    : _defaultCenter,
+                initialZoom: 15,
+                minZoom: 2,
+                maxZoom: 19,
+                onTap: (_, point) {
+                  setState(() => selectedPoint = point);
+                  widget.onPositionSelected?.call(point);
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: _tileUrl,
+                  userAgentPackageName: 'org.sangam.mobile',
+                  maxNativeZoom: 19,
+                ),
+                if (mapMarkers.isNotEmpty) MarkerLayer(markers: mapMarkers),
+                SimpleAttributionWidget(
+                  source: Text(
+                    context.l10n.tr('osmAttribution'),
+                    style: const TextStyle(fontSize: 10, color: AppColors.navy),
+                  ),
+                  onTap: () => launchUrl(
+                    Uri.parse('https://www.openstreetmap.org/copyright'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  backgroundColor: const Color(0xEFFFFFFF),
+                ),
+              ],
             ),
-            if (mapMarkers.isNotEmpty) MarkerLayer(markers: mapMarkers),
-            SimpleAttributionWidget(
-              source: Text(
-                context.l10n.tr('osmAttribution'),
-                style: const TextStyle(fontSize: 10, color: AppColors.navy),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: FloatingActionButton.small(
+                heroTag: 'map_live_location_${widget.key.toString()}',
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.navy,
+                elevation: 4,
+                onPressed: _centerOnLiveLocation,
+                child: const Icon(Icons.my_location_rounded, size: 20),
               ),
-              onTap: () => launchUrl(
-                Uri.parse('https://www.openstreetmap.org/copyright'),
-                mode: LaunchMode.externalApplication,
-              ),
-              backgroundColor: const Color(0xEFFFFFFF),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LiveLocationMarker extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.navy.withValues(alpha: 0.2),
+          ),
+        ),
+        Container(
+          width: 28,
+          height: 28,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black26,
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 18,
+          height: 18,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.navy,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -752,12 +1146,44 @@ class _MapMarker extends StatelessWidget {
   );
 }
 
-class HelpCentresScreen extends StatelessWidget {
-  const HelpCentresScreen({super.key, this.centres = const []});
+class HelpCentresScreen extends StatefulWidget {
+  const HelpCentresScreen({
+    super.key,
+    this.centres = const [],
+    this.locationService = const LocationService(),
+  });
+
   final List<MapPoint> centres;
+  final LocationService locationService;
+
+  @override
+  State<HelpCentresScreen> createState() => _HelpCentresScreenState();
+}
+
+class _HelpCentresScreenState extends State<HelpCentresScreen> {
+  StreamSubscription<LatLng>? _subscription;
+  LatLng _liveLocation = LocationService.defaultFallbackLocation;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = widget.locationService.getLiveLocationStream().listen((pos) {
+      if (mounted) setState(() => _liveLocation = pos);
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final effectiveCentres =
+        widget.centres.isEmpty ? const [MapPoint.doonUniversity] : widget.centres;
+    final strings = context.l10n;
+
     return KumbhPage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -767,24 +1193,159 @@ class HelpCentresScreen extends StatelessWidget {
             subtitle: 'helpCentresFromServer',
           ),
           const SizedBox(height: 24),
-          MapCanvas(height: 250, markers: centres),
-          const SizedBox(height: 24),
-          if (centres.isEmpty)
-            const EmptyState(
-              title: 'noHelpCentres',
-              message: 'helpCentresEmptyMessage',
-              icon: Icons.local_hospital_outlined,
-            )
-          else
-            for (final centre in centres) ...[
-              ActionTile(
-                icon: centre.icon,
-                title: centre.title,
-                subtitle: centre.subtitle,
-                onTap: () {},
+          MapCanvas(
+            height: 280,
+            markers: [
+              ...effectiveCentres,
+              MapPoint(
+                position: _liveLocation,
+                title: 'yourLiveLocation',
+                subtitle: 'Dehradun, Uttarakhand',
+                icon: Icons.my_location_rounded,
+                color: AppColors.navy,
+                isLiveLocation: true,
               ),
-              const SizedBox(height: 10),
             ],
+            locationService: widget.locationService,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            strings.tr('nearestCentre'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          for (final centre in effectiveCentres) ...[
+            SurfaceCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: AppColors.orangeSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.local_hospital_rounded,
+                          color: AppColors.orange,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    strings.tr(centre.title),
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.orangeSoft,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${LocationService.formatDistance(_liveLocation, centre.position)} away',
+                                    style: const TextStyle(
+                                      color: AppColors.orange,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (centre.subtitle != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                strings.tr(centre.subtitle!),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.orange,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(Icons.directions_rounded, size: 20),
+                          label: Text(
+                            strings.tr('getDirections'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          onPressed: () {
+                            final uri = Uri.parse(
+                              'https://www.google.com/maps/dir/?api=1&origin=${_liveLocation.latitude},${_liveLocation.longitude}&destination=${centre.position.latitude},${centre.position.longitude}',
+                            );
+                            launchUrl(uri, mode: LaunchMode.externalApplication);
+                          },
+                        ),
+                      ),
+                      if (centre.phone != null) ...[
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            side: const BorderSide(color: AppColors.navy),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.phone_rounded,
+                            size: 18,
+                            color: AppColors.navy,
+                          ),
+                          label: Text(
+                            strings.tr('callCentre'),
+                            style: const TextStyle(
+                              color: AppColors.navy,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onPressed: () {
+                            final uri = Uri.parse('tel:${centre.phone}');
+                            launchUrl(uri);
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
         ],
       ),
     );
@@ -1136,8 +1697,16 @@ class _ProfileAvatar extends StatelessWidget {
 }
 
 class MembersScreen extends StatefulWidget {
-  const MembersScreen({super.key, this.initialMembers = const []});
+  const MembersScreen({
+    super.key,
+    this.initialMembers = const [],
+    this.onMemberAdded,
+    this.onReportMissing,
+  });
+
   final List<FamilyMember> initialMembers;
+  final ValueChanged<FamilyMember>? onMemberAdded;
+  final ValueChanged<FamilyMember>? onReportMissing;
 
   @override
   State<MembersScreen> createState() => _MembersScreenState();
@@ -1148,14 +1717,44 @@ class _MembersScreenState extends State<MembersScreen> {
 
   Future<void> _addMember() async {
     final controller = TextEditingController();
-    final name = await showDialog<String>(
+    final ageController = TextEditingController();
+    final relationshipController = TextEditingController();
+
+    final result = await showDialog<FamilyMember>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.l10n.tr('addFamilyMember')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: context.l10n.tr('memberName')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tr('memberName'),
+                  hintText: context.l10n.tr('missingNameHint'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ageController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tr('age'),
+                  hintText: context.l10n.tr('approximateAge'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: relationshipController,
+                decoration: InputDecoration(
+                  labelText: context.l10n.tr('personalDetails'),
+                  hintText: 'e.g. Son, Daughter, Mother, Father',
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1163,20 +1762,38 @@ class _MembersScreenState extends State<MembersScreen> {
             child: Text(context.l10n.tr('cancel')),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              final parsedAge = int.tryParse(ageController.text.trim());
+              final relation = relationshipController.text.trim();
+              final member = FamilyMember(
+                name: name,
+                age: parsedAge,
+                relationship: relation.isEmpty ? null : relation,
+                id: 'MEM-${DateTime.now().millisecondsSinceEpoch % 10000}',
+              );
+              Navigator.pop(dialogContext, member);
+            },
             child: Text(context.l10n.tr('add')),
           ),
         ],
       ),
     );
+
     controller.dispose();
-    if (!mounted || name == null || name.isEmpty) return;
-    setState(() => members.add(FamilyMember(name: name)));
+    ageController.dispose();
+    relationshipController.dispose();
+
+    if (!mounted || result == null) return;
+    setState(() => members.add(result));
+    widget.onMemberAdded?.call(result);
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.l10n;
+
     return KumbhPage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1194,11 +1811,77 @@ class _MembersScreenState extends State<MembersScreen> {
             )
           else
             for (final member in members) ...[
-              ActionTile(
-                icon: Icons.person_outline_rounded,
-                title: member.name,
-                subtitle: member.detail,
-                onTap: () {},
+              SurfaceCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: member.isMissing
+                          ? AppColors.redSoft
+                          : AppColors.blueSoft,
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: member.isMissing ? AppColors.red : AppColors.navy,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            member.name,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (member.relationship != null &&
+                                  member.relationship!.isNotEmpty)
+                                member.relationship,
+                              if (member.age != null) '${member.age} yrs',
+                              if (member.detail != null &&
+                                  member.detail!.isNotEmpty)
+                                member.detail,
+                            ].join(' • '),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (member.isMissing)
+                      const StatusPill(
+                        'reportedMissing',
+                        color: AppColors.red,
+                        background: AppColors.redSoft,
+                      )
+                    else if (widget.onReportMissing != null)
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          side: const BorderSide(color: AppColors.orange),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => widget.onReportMissing!(member),
+                        child: Text(
+                          strings.tr('reportMemberMissing'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.orange,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
             ],
