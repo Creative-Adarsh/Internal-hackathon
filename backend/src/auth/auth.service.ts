@@ -1,0 +1,99 @@
+import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+import { PrismaService } from '../prisma/prisma.service';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
+import { RequestOtpDto } from './dto/request-otp.dto';
+import { VerifyOtpDto } from './dto/verify-otp.dto';
+
+@Injectable()
+export class AuthService {
+    constructor(private prisma: PrismaService, private jwt: JwtService) { }
+
+    async register(dto: RegisterDto) {
+        const exists = await this.prisma.users.findFirst({ where: { phone: dto.phone } });
+        if (exists) throw new ConflictException('Phone already registered');
+
+        const password_hash = await bcrypt.hash(dto.password, 10);
+        const role = dto.role ?? 'individual';
+
+        const user = await this.prisma.users.create({
+            data: {
+                full_name: dto.full_name,
+                phone: dto.phone,
+                email: dto.email,
+                password_hash,
+                role: role as any,
+                is_approved: role === 'individual' || role === 'family_head',
+            },
+        });
+        return this.sign(user);
+    }
+
+    async login(dto: LoginDto) {
+        const user = await this.prisma.users.findFirst({ where: { phone: dto.phone } });
+        if (!user || !user.password_hash) throw new UnauthorizedException('Invalid credentials');
+
+        const ok = await bcrypt.compare(dto.password, user.password_hash);
+        if (!ok) throw new UnauthorizedException('Invalid credentials');
+        return this.sign(user);
+    }
+
+    async requestOtp(dto: RequestOtpDto) {
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        const code_hash = await bcrypt.hash(code, 10);
+        const expires_at = new Date(Date.now() + 5 * 60 * 1000);
+
+        await this.prisma.otp_codes.create({
+            data: { phone: dto.phone, code_hash, expires_at },
+        });
+
+        console.log(`[OTP] ${dto.phone} -> ${code}`);
+
+        const devMode = process.env.NODE_ENV !== 'production';
+        return { message: 'OTP sent', ...(devMode ? { dev_otp: code } : {}) };
+    }
+
+    async verifyOtp(dto: VerifyOtpDto) {
+        const otp = await this.prisma.otp_codes.findFirst({
+            where: { phone: dto.phone },
+            orderBy: { created_at: 'desc' },
+        });
+        if (!otp) throw new UnauthorizedException('Request an OTP first');
+        if (otp.expires_at < new Date()) throw new UnauthorizedException('OTP expired');
+        if (otp.attempts >= 5) throw new UnauthorizedException('Too many attempts');
+
+        const ok = await bcrypt.compare(dto.code, otp.code_hash);
+        if (!ok) {
+            await this.prisma.otp_codes.update({
+                where: { id: otp.id },
+                data: { attempts: { increment: 1 } },
+            });
+            throw new UnauthorizedException('Invalid OTP');
+        }
+
+        await this.prisma.otp_codes.deleteMany({ where: { phone: dto.phone } });
+
+        let user = await this.prisma.users.findFirst({ where: { phone: dto.phone } });
+        if (!user) {
+            user = await this.prisma.users.create({
+                data: {
+                    full_name: dto.full_name ?? 'New User',
+                    phone: dto.phone,
+                    role: (dto.role ?? 'individual') as any,
+                    is_approved: true,
+                },
+            });
+        }
+        return this.sign(user);
+    }
+
+    private sign(user: any) {
+        const payload = { sub: user.id, role: user.role, phone: user.phone };
+        return {
+            access_token: this.jwt.sign(payload),
+            user: { id: user.id, full_name: user.full_name, role: user.role, phone: user.phone },
+        };
+    }
+}
