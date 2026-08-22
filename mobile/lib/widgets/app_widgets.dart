@@ -58,7 +58,7 @@ class BackHeader extends StatelessWidget {
               style: IconButton.styleFrom(backgroundColor: AppColors.surface, foregroundColor: AppColors.navy),
             ),
             const Spacer(),
-            if (badge != null) badge!,
+            ?badge,
           ],
         ),
         const SizedBox(height: 18),
@@ -232,7 +232,7 @@ class SectionTitle extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
-        if (trailing != null) trailing!,
+        ?trailing,
       ],
     );
   }
