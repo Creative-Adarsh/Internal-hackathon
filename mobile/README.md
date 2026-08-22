@@ -7,17 +7,23 @@ Flutter implementation of the Kumbh Connect Figma UI and FigJam workflow.
 - Language and saffron role selection
 - Figma-matched family, individual, and department login/registration screens
 - Individual and family dashboards
-- Missing-person report: details, photo, time, map, review, and case creation
+- Missing-person report: details, time, map, review, and case creation
 - Found-person report and current-location capture
 - Case search and tracking
-- Family member management and live OpenStreetMap help-centre maps
+- Family member management and live OpenStreetMap maps
 - Staff case queues, match review, identity confirmation, reunification, and resolution
 
-The current implementation is frontend-only. Form submissions and case updates use local demo state and are ready to be connected to the NestJS API.
+The current implementation is frontend-only. It contains no seeded profiles,
+cases, centres, or map pins. Data-driven screens start empty and accept only
+user input or records supplied by a future NestJS API integration.
 
 ## Map configuration
 
-The app uses `flutter_map` with OpenStreetMap data, visible attribution, an identifiable app user agent, and tap-to-place report pins. The default public tile endpoint is suitable for development and hackathon demos. For a high-traffic production deployment, provide a hosted or self-managed OSM-compatible tile URL:
+The app uses `flutter_map` with OpenStreetMap data, visible attribution, an
+identifiable app user agent, and tap-to-place report pins. It starts with zero
+markers. The default public tile endpoint is suitable for development. For a
+high-traffic production deployment, provide a hosted or self-managed
+OSM-compatible tile URL:
 
 ```sh
 flutter run --dart-define=OSM_TILE_URL=https://your-tile-provider.example/{z}/{x}/{y}.png

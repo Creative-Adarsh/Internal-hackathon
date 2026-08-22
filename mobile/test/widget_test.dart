@@ -1,9 +1,69 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:mobile/app.dart';
+import 'package:mobile/localization/app_localizations.dart';
+import 'package:mobile/screens/dashboards.dart';
+import 'package:mobile/screens/sangam_splash.dart';
+import 'package:mobile/services/profile_services.dart';
+import 'package:mobile/widgets/app_widgets.dart';
 
-Future<void> reachRoleSelection(WidgetTester tester) async {
-  await tester.pumpWidget(const KumbhConnectApp());
+class _MemoryLocaleStore implements LocaleStore {
+  String? languageCode;
+
+  @override
+  Future<String?> readLanguageCode() async => languageCode;
+
+  @override
+  Future<void> writeLanguageCode(String languageCode) async {
+    this.languageCode = languageCode;
+  }
+}
+
+class _MemoryProfileStore implements ProfileStore {
+  String? photoPath;
+  bool sessionCleared = false;
+
+  @override
+  Future<void> clearSession() async => sessionCleared = true;
+
+  @override
+  Future<String?> readPhotoPath() async => photoPath;
+
+  @override
+  Future<void> removePhotoPath() async => photoPath = null;
+
+  @override
+  Future<void> writePhotoPath(String path) async => photoPath = path;
+}
+
+class _FakeProfileImagePicker implements ProfileImagePicker {
+  XFile? nextImage;
+  ImageSource? lastSource;
+
+  @override
+  Future<XFile?> pick(ImageSource source) async {
+    lastSource = source;
+    return nextImage;
+  }
+
+  @override
+  Future<XFile?> recoverLostImage() async => null;
+}
+
+class _FakeProfileImageFileStore implements ProfileImageFileStore {
+  @override
+  Future<String> persist(XFile image) async => image.path;
+}
+
+Future<void> reachRoleSelection(
+  WidgetTester tester, {
+  LocaleStore? localeStore,
+}) async {
+  await tester.pumpWidget(
+    KumbhConnectApp(localeStore: localeStore ?? _MemoryLocaleStore()),
+  );
   await tester.tap(find.text('Get started'));
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Continue'));
@@ -12,8 +72,122 @@ Future<void> reachRoleSelection(WidgetTester tester) async {
 }
 
 void main() {
+  test('all supported-language catalogs contain the same keys', () {
+    expect(AppLocalizations.catalogsAreComplete, isTrue);
+  });
+
+  test('map canvas has no markers unless data is supplied', () {
+    expect(const MapCanvas().markers, isEmpty);
+  });
+
+  testWidgets('Sangam splash animates then replaces itself with Home', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      KumbhConnectApp(
+        localeStore: _MemoryLocaleStore(),
+        home: const SangamSplashScreen(),
+      ),
+    );
+
+    expect(find.byType(SangamSplashScreen), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byType(SangamSplashScreen), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SangamSplashScreen), findsNothing);
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('language choices update the app locale and translated UI', (
+    tester,
+  ) async {
+    final store = _MemoryLocaleStore();
+    await tester.pumpWidget(KumbhConnectApp(localeStore: store));
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+
+    Future<void> selectLanguage({
+      required String key,
+      required String code,
+      required String heading,
+    }) async {
+      final choice = find.byKey(Key(key));
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.locale, Locale(code));
+      expect(find.text(heading), findsOneWidget);
+    }
+
+    await selectLanguage(
+      key: 'language-hi',
+      code: 'hi',
+      heading: 'अपनी भाषा चुनें',
+    );
+    await selectLanguage(
+      key: 'language-mr',
+      code: 'mr',
+      heading: 'तुमची भाषा निवडा',
+    );
+    await selectLanguage(
+      key: 'language-bn',
+      code: 'bn',
+      heading: 'আপনার ভাষা বেছে নিন',
+    );
+    await selectLanguage(
+      key: 'language-en',
+      code: 'en',
+      heading: 'Choose your language',
+    );
+
+    await tester.tap(find.byKey(const Key('language-hi')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('जारी रखें'));
+    await tester.tap(find.text('जारी रखें'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('परिवार'), findsOneWidget);
+    expect(find.text('व्यक्तिगत'), findsOneWidget);
+    expect(find.text('विभागीय अधिकारी'), findsOneWidget);
+    expect(store.languageCode, 'hi');
+  });
+
+  testWidgets('selected locale is restored for a new app instance', (
+    tester,
+  ) async {
+    final store = _MemoryLocaleStore()..languageCode = 'bn';
+    await tester.pumpWidget(KumbhConnectApp(localeStore: store));
+    await tester.pumpAndSettle();
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.locale, const Locale('bn'));
+    expect(find.text('শুরু করুন'), findsOneWidget);
+  });
+
+  testWidgets(
+    'restored locale applies to dashboard, navigation, and empty UI',
+    (tester) async {
+      final store = _MemoryLocaleStore()..languageCode = 'hi';
+      await tester.pumpWidget(
+        KumbhConnectApp(localeStore: store, home: const FamilyDashboard()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('परिवार डैशबोर्ड'), findsOneWidget);
+      expect(find.text('होम'), findsOneWidget);
+      expect(find.text('अभी कोई परिवार सदस्य नहीं'), findsOneWidget);
+    },
+  );
+
   testWidgets('onboarding reaches role selection', (tester) async {
-    await tester.pumpWidget(const KumbhConnectApp());
+    await tester.pumpWidget(KumbhConnectApp(localeStore: _MemoryLocaleStore()));
 
     expect(find.text('Kumbh Connect'), findsOneWidget);
     expect(find.text('Get started'), findsOneWidget);
@@ -43,19 +217,17 @@ void main() {
     await tester.tap(find.text('Create Family Account'));
     await tester.pumpAndSettle();
     expect(find.text('Create Family Account'), findsOneWidget);
-    expect(find.text('STEP 1 OF 3'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Family Information'), findsOneWidget);
-    expect(find.text('STEP 2 OF 3'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Add Family Members'), findsOneWidget);
-    expect(find.text('STEP 3 OF 3'), findsOneWidget);
+    expect(find.text('No family members yet'), findsOneWidget);
   });
 
   testWidgets('department login opens Lost and Found dashboard', (
@@ -67,10 +239,133 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Official Login'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Secure Log In'));
-    await tester.tap(find.text('Secure Log In'));
+    await tester.ensureVisible(find.text('Secure log in'));
+    await tester.tap(find.text('Secure log in'));
     await tester.pumpAndSettle();
     expect(find.text('Lost & Found Dashboard'), findsOneWidget);
     expect(find.text('Priority cases'), findsOneWidget);
+    expect(find.text('No cases available'), findsOneWidget);
+  });
+
+  testWidgets('data-driven dashboards start empty', (tester) async {
+    await tester.pumpWidget(
+      KumbhConnectApp(
+        localeStore: _MemoryLocaleStore(),
+        home: const FamilyDashboard(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No family members yet'), findsOneWidget);
+  });
+
+  testWidgets('profile photo sheet has exactly camera and device choices', (
+    tester,
+  ) async {
+    final picker = _FakeProfileImagePicker();
+    await tester.pumpWidget(
+      KumbhConnectApp(
+        localeStore: _MemoryLocaleStore(),
+        home: KumbhPage(
+          child: ProfileContent(
+            roleKey: 'individualProfile',
+            name: 'Profile User',
+            profileStore: _MemoryProfileStore(),
+            imagePicker: picker,
+            imageFileStore: _FakeProfileImageFileStore(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('profile-photo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Take Photo'), findsOneWidget);
+    expect(find.text('Choose from Device'), findsOneWidget);
+    expect(find.byType(ListTile), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('profile-choose-device')));
+    await tester.pumpAndSettle();
+    expect(picker.lastSource, ImageSource.gallery);
+    expect(find.text('No photo was selected.'), findsOneWidget);
+  });
+
+  testWidgets('picked profile photo path persists immediately', (tester) async {
+    const selectedPath = 'selected-profile.jpg';
+    final picker = _FakeProfileImagePicker()..nextImage = XFile(selectedPath);
+    final store = _MemoryProfileStore();
+
+    await tester.pumpWidget(
+      KumbhConnectApp(
+        localeStore: _MemoryLocaleStore(),
+        home: KumbhPage(
+          child: ProfileContent(
+            roleKey: 'individualProfile',
+            profileStore: store,
+            imagePicker: picker,
+            imageFileStore: _FakeProfileImageFileStore(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-photo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-take-photo')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(picker.lastSource, ImageSource.camera);
+    expect(store.photoPath, selectedPath);
+    expect(find.text('Profile photo updated.'), findsOneWidget);
+  });
+
+  testWidgets('profile destinations navigate and logout clears session', (
+    tester,
+  ) async {
+    final store = _MemoryProfileStore();
+    await tester.pumpWidget(
+      KumbhConnectApp(
+        localeStore: _MemoryLocaleStore(),
+        home: KumbhPage(
+          child: ProfileContent(
+            roleKey: 'individualProfile',
+            profileStore: store,
+            imagePicker: _FakeProfileImagePicker(),
+            imageFileStore: _FakeProfileImageFileStore(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> verifyDestination(String key, String title) async {
+      final target = find.byKey(Key(key));
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsWidgets);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    await verifyDestination('profile-edit', 'Edit Profile');
+    await verifyDestination('profile-settings', 'Settings');
+    await verifyDestination('profile-language', 'Choose your language');
+    await verifyDestination('profile-notifications', 'Case notifications');
+    await verifyDestination('profile-privacy', 'Privacy');
+    await verifyDestination('profile-help', 'Help & Support');
+    await verifyDestination('profile-about', 'About Sangam');
+
+    final logout = find.byKey(const Key('profile-logout'));
+    await tester.ensureVisible(logout);
+    await tester.tap(logout);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(store.sessionCleared, isTrue);
+    expect(find.text('Get started'), findsOneWidget);
   });
 }
