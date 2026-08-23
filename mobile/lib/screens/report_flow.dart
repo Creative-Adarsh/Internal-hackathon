@@ -1,15 +1,17 @@
+import 'dart:convert';
+import 'dart:io' show File;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
-
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/api_client.dart';
 import '../services/case_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'case_details_screen.dart';
 import 'dashboards.dart';
-import '../services/report_service.dart';
-import 'package:provider/provider.dart';
 
 class MissingReportDraft {
   MissingReportDraft({
@@ -812,17 +814,51 @@ class CaseCreatedScreen extends StatelessWidget {
 }
 
 class FoundPersonScreen extends StatefulWidget {
-  const FoundPersonScreen({super.key});
+  const FoundPersonScreen({
+    super.key,
+    this.initialName,
+    this.initialAge,
+    this.initialDescription,
+    this.initialPhotoUrl,
+    this.matchedMissingReportId,
+    this.similarityScore,
+  });
+
+  final String? initialName;
+  final String? initialAge;
+  final String? initialDescription;
+  final String? initialPhotoUrl;
+  final String? matchedMissingReportId;
+  final double? similarityScore;
 
   @override
   State<FoundPersonScreen> createState() => _FoundPersonScreenState();
 }
 
 class _FoundPersonScreenState extends State<FoundPersonScreen> {
-  final name = TextEditingController();
-  final age = TextEditingController();
-  final details = TextEditingController();
+  late final TextEditingController name;
+  late final TextEditingController age;
+  late final TextEditingController details;
   LatLng? location;
+  String? _photoPath;
+  String? _photoUrl;
+  String? _matchedMissingReportId;
+  double? _similarityScore;
+  bool _isSearchingMatch = false;
+  bool _isSubmitting = false;
+  Map<String, dynamic>? _matchedCandidate;
+  final _picker = ImagePicker();
+
+  @override
+  void initState() {
+    super.initState();
+    name = TextEditingController(text: widget.initialName ?? '');
+    age = TextEditingController(text: widget.initialAge ?? '');
+    details = TextEditingController(text: widget.initialDescription ?? '');
+    _photoUrl = widget.initialPhotoUrl;
+    _matchedMissingReportId = widget.matchedMissingReportId;
+    _similarityScore = widget.similarityScore;
+  }
 
   @override
   void dispose() {
@@ -832,109 +868,366 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto(ImageSource source) async {
+    final image = await _picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1024,
+    );
+    if (image == null || !mounted) return;
+
+    setState(() {
+      _photoPath = image.path;
+      _isSearchingMatch = true;
+    });
+
+    try {
+      final uploadUrl = await ApiClient.uploadPhoto(image.path);
+      if (uploadUrl != null) {
+        _photoUrl = uploadUrl;
+      }
+
+      // If not already matched, search against active missing cases
+      if (_matchedMissingReportId == null) {
+        final uri = Uri.parse('${ApiClient.baseUrl}/matches/search-by-photo');
+        final token = await ApiClient.getToken();
+        final request = http.MultipartRequest('POST', uri);
+        if (token != null) request.headers['Authorization'] = 'Bearer $token';
+        request.files.add(await http.MultipartFile.fromPath('file', image.path));
+
+        final streamed = await request.send().timeout(const Duration(seconds: 15));
+        final resp = await http.Response.fromStream(streamed);
+        if (resp.statusCode == 200 || resp.statusCode == 201) {
+          final data = jsonDecode(resp.body);
+          if (data['top_match'] != null && mounted) {
+            final top = data['top_match'];
+            setState(() {
+              _matchedCandidate = top;
+              _matchedMissingReportId = top['missing_report_id']?.toString();
+              _similarityScore = (top['similarity_score'] as num?)?.toDouble();
+              if (name.text.isEmpty && top['person_name'] != null) {
+                name.text = top['person_name'].toString();
+              }
+              if (age.text.isEmpty && top['age'] != null) {
+                age.text = top['age'].toString();
+              }
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Photo match check error: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSearchingMatch = false);
+      }
+    }
+  }
+
+  void _showPhotoSourceSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.l10n.tr('takeOrUploadPhoto'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded, color: AppColors.orange),
+                title: Text(context.l10n.tr('takePhoto')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickPhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: AppColors.navy),
+                title: Text(context.l10n.tr('chooseFromGallery')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickPhoto(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _submit() async {
+    if (_isSubmitting) return;
+
     if (name.text.trim().isEmpty || location == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.tr('completeFoundRequiredFields'))),
       );
       return;
     }
+
+    setState(() => _isSubmitting = true);
+
     final point = location!;
-    final generatedCaseId =
-        'FND-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final generatedCaseId = 'FND-${DateTime.now().millisecondsSinceEpoch % 100000}';
     final nowTime = TimeOfDay.now().format(context);
+    final locationName = '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+
+    // Upload photo if not yet uploaded
+    String? finalPhotoUrl = _photoUrl;
+    if (finalPhotoUrl == null && _photoPath != null) {
+      finalPhotoUrl = await ApiClient.uploadPhoto(_photoPath!);
+    }
+
+    // Call backend
+    try {
+      final body = {
+        'person_name': name.text.trim(),
+        if (int.tryParse(age.text.trim()) != null) 'approx_age': int.tryParse(age.text.trim()),
+        'description': details.text.trim(),
+        'found_latitude': point.latitude,
+        'found_longitude': point.longitude,
+        'found_location_name': locationName,
+        'found_time': DateTime.now().toIso8601String(),
+        if (finalPhotoUrl != null) 'photo_url': finalPhotoUrl,
+        if (_matchedMissingReportId != null) 'matched_missing_report_id': _matchedMissingReportId,
+        if (_similarityScore != null) 'similarity_score': _similarityScore,
+      };
+      await ApiClient.post('/found-reports', body: body);
+    } catch (e) {
+      debugPrint('Backend found report error: $e');
+    }
+
     final draft = MissingReportDraft(
       name: name.text.trim(),
       age: age.text.trim(),
       description: details.text.trim(),
       lastSeenTime: nowTime,
-      location:
-          '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+      location: locationName,
       latitude: point.latitude,
       longitude: point.longitude,
     );
+
     final newFoundCase = CaseRecord(
       id: generatedCaseId,
       name: name.text.trim(),
-      status: 'found',
+      status: _matchedMissingReportId != null ? 'potential_match' : 'found',
       age: age.text.trim(),
       location: draft.location,
       latitude: point.latitude,
       longitude: point.longitude,
       lastSeenTime: nowTime,
       description: details.text.trim(),
+      photoUrl: finalPhotoUrl ?? _photoPath,
       isMyReport: true,
       createdAt: DateTime.now(),
-      detail:
-          'Found at ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)} • $nowTime',
+      detail: 'Found at ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)} • $nowTime',
     );
+
     CaseService.instance.addCase(newFoundCase);
-    openScreen(
-      context,
-      CaseCreatedScreen(
-        draft: draft,
-        caseId: generatedCaseId,
-        createdCase: newFoundCase,
-        isFamily: false,
-        foundReport: true,
-      ),
-    );
+
+    if (mounted) {
+      setState(() => _isSubmitting = false);
+      openScreen(
+        context,
+        CaseCreatedScreen(
+          draft: draft,
+          caseId: generatedCaseId,
+          createdCase: newFoundCase,
+          isFamily: false,
+          foundReport: true,
+        ),
+      );
+    }
   }
 
   @override
-  Widget build(BuildContext context) => KumbhPage(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const BackHeader(
-          title: 'foundSomeone',
-          subtitle: 'foundReportSubtitle',
-          badge: StatusPill('foundReport'),
-        ),
-        const SizedBox(height: 28),
-        LabeledField(
-          label: 'nameIfKnown',
-          controller: name,
-          hint: 'enterPersonName',
-          icon: Icons.person_outline_rounded,
-        ),
-        const SizedBox(height: 15),
-        LabeledField(
-          label: 'approximateAge',
-          controller: age,
-          hint: 'ageHint',
-          keyboardType: TextInputType.number,
-          icon: Icons.cake_outlined,
-        ),
-        const SizedBox(height: 15),
-        LabeledField(
-          label: 'identifyingDetails',
-          controller: details,
-          hint: 'identifyingDetailsHint',
-          maxLines: 3,
-        ),
-        const SizedBox(height: 18),
-        Text(
-          context.l10n.tr('foundLocation'),
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        MapCanvas(
-          height: 280,
-          onPositionSelected: (point) => setState(() => location = point),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          context.l10n.tr(
-            location == null ? 'tapMapToSelect' : 'locationSelected',
+  Widget build(BuildContext context) {
+    final strings = context.l10n;
+
+    return KumbhPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const BackHeader(
+            title: 'foundSomeone',
+            subtitle: 'foundReportSubtitle',
+            badge: StatusPill('foundReport'),
           ),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 28),
-        PrimaryButton(label: 'submitFoundReport', onPressed: context.watch<ReportService>().isLoading ? null : _submit),
-      ],
-    ),
-  );
+          const SizedBox(height: 20),
+
+          // Photo Upload & Match Card
+          SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      strings.tr('takeOrUploadPhoto'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: _showPhotoSourceSheet,
+                      icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+                      label: Text(_photoPath != null ? strings.tr('edit') : strings.tr('add')),
+                    ),
+                  ],
+                ),
+                if (_photoPath != null) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(
+                          File(_photoPath!),
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: _isSearchingMatch
+                            ? Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      strings.tr('scanningFaces'),
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : _matchedCandidate != null || _matchedMissingReportId != null
+                                ? Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      StatusPill(
+                                        '${_similarityScore?.toStringAsFixed(0) ?? 85}% ${strings.tr('matchConfidence')}',
+                                        color: AppColors.green,
+                                        background: AppColors.greenSoft,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        strings.tr('possibleMatchNotice'),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.orange,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    'Photo attached',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          if (_matchedCandidate != null) ...[
+            const SizedBox(height: 14),
+            SurfaceCard(
+              color: AppColors.orangeSoft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.verified_user_outlined, color: AppColors.orange, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          strings.tr('possibleMatchNotice'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Active missing case: ${_matchedCandidate!['person_name'] ?? ''} (${_matchedCandidate!['case_code'] ?? ''})',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 18),
+          LabeledField(
+            label: 'nameIfKnown',
+            controller: name,
+            hint: 'enterPersonName',
+            icon: Icons.person_outline_rounded,
+          ),
+          const SizedBox(height: 15),
+          LabeledField(
+            label: 'approximateAge',
+            controller: age,
+            hint: 'ageHint',
+            keyboardType: TextInputType.number,
+            icon: Icons.cake_outlined,
+          ),
+          const SizedBox(height: 15),
+          LabeledField(
+            label: 'identifyingDetails',
+            controller: details,
+            hint: 'identifyingDetailsHint',
+            maxLines: 3,
+          ),
+          const SizedBox(height: 18),
+          Text(
+            context.l10n.tr('foundLocation'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          MapCanvas(
+            height: 260,
+            onPositionSelected: (point) => setState(() => location = point),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.l10n.tr(
+              location == null ? 'tapMapToSelect' : 'locationSelected',
+            ),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 28),
+          PrimaryButton(
+            label: 'submitFoundReport',
+            onPressed: _isSubmitting ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LocalizedReportText extends StatelessWidget {

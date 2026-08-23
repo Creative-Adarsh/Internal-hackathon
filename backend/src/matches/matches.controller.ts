@@ -7,7 +7,11 @@ import {
   Param,
   Delete,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { MatchesService } from './matches.service';
 import { CreateMatchDto } from './dto/create-match.dto';
 import { UpdateMatchDto } from './dto/update-match.dto';
@@ -16,11 +20,22 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('matches')
 export class MatchesController {
   constructor(private readonly service: MatchesService) {}
 
+  @Post('search-by-photo')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  searchByPhoto(@UploadedFile() file: Express.Multer.File) {
+    return this.service.searchByPhoto(file);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Post()
   @Roles('lost_found', 'admin')
   create(@Body() dto: CreateMatchDto) {

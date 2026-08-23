@@ -1,29 +1,29 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:provider/provider.dart';
-import '../services/auth_service.dart';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/api_client.dart';
+import '../services/auth_service.dart';
 import '../services/case_service.dart';
 import '../services/location_service.dart';
 import '../services/profile_services.dart';
-import '../services/report_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'case_details_screen.dart';
 import 'onboarding.dart';
 import 'profile_flow.dart';
 import 'report_flow.dart';
-import 'package:provider/provider.dart';
 
 class FamilyDashboard extends StatefulWidget {
   const FamilyDashboard({
@@ -325,33 +325,11 @@ class IndividualDashboard extends StatefulWidget {
 
 class _IndividualDashboardState extends State<IndividualDashboard> {
   int index = 0;
-  List<CaseRecord> _fetchedCases = [];
-  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadCases();
-  }
-
-  Future<void> _loadCases() async {
-    final reportService = context.read<ReportService>();
-    final missing = await reportService.fetchMissingReports();
-    final List<CaseRecord> records = [];
-    for (var report in missing) {
-      records.add(CaseRecord(
-        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
-        name: report['person_name']?.toString() ?? 'Unknown',
-        status: report['status']?.toString() ?? 'pending',
-        detail: report['description']?.toString() ?? '',
-      ));
-    }
-    if (mounted) {
-      setState(() {
-        _fetchedCases = records;
-        _isLoading = false;
-      });
-    }
+    CaseService.instance.syncFromBackend();
   }
 
   @override
@@ -378,77 +356,573 @@ class _IndividualDashboardState extends State<IndividualDashboard> {
   }
 }
 
-class _IndividualHome extends StatelessWidget {
+class _IndividualHome extends StatefulWidget {
   const _IndividualHome();
+
+  @override
+  State<_IndividualHome> createState() => _IndividualHomeState();
+}
+
+class _IndividualHomeState extends State<_IndividualHome> {
+  final _picker = ImagePicker();
+  bool _isSearchingPhoto = false;
+  String? _searchPhotoPath;
+  Map<String, dynamic>? _photoMatchResult;
+  bool _hasSearched = false;
+
+  List<dynamic> _liveMissingReports = [];
+  bool _isLoadingFeed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLiveMissing();
+  }
+
+  Future<void> _fetchLiveMissing() async {
+    setState(() => _isLoadingFeed = true);
+    try {
+      final res = await ApiClient.get('/missing-reports');
+      if (res.statusCode == 200) {
+        final list = jsonDecode(res.body) as List<dynamic>;
+        if (mounted) {
+          setState(() {
+            _liveMissingReports = list.where((item) => item['status'] == 'missing').toList();
+            _isLoadingFeed = false;
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading live missing cases: $e');
+    }
+    if (mounted) {
+      setState(() => _isLoadingFeed = false);
+    }
+  }
+
+  Future<void> _pickPhotoAndSearch(ImageSource source) async {
+    final image = await _picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1024,
+    );
+    if (image == null || !mounted) return;
+
+    setState(() {
+      _searchPhotoPath = image.path;
+      _isSearchingPhoto = true;
+      _hasSearched = true;
+      _photoMatchResult = null;
+    });
+
+    try {
+      final uri = Uri.parse('${ApiClient.baseUrl}/matches/search-by-photo');
+      final token = await ApiClient.getToken();
+      final request = http.MultipartRequest('POST', uri);
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+      request.files.add(await http.MultipartFile.fromPath('file', image.path));
+
+      final streamed = await request.send().timeout(const Duration(seconds: 20));
+      final resp = await http.Response.fromStream(streamed);
+
+      if (resp.statusCode == 200 || resp.statusCode == 201) {
+        final data = jsonDecode(resp.body);
+        if (mounted) {
+          setState(() {
+            _photoMatchResult = data;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Search by photo error: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSearchingPhoto = false);
+      }
+    }
+  }
+
+  void _showSearchPhotoSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.l10n.tr('searchByPhoto'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.l10n.tr('searchByPhotoSubtitle'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded, color: AppColors.orange),
+                title: Text(context.l10n.tr('takePhoto')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickPhotoAndSearch(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: AppColors.navy),
+                title: Text(context.l10n.tr('chooseFromGallery')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickPhotoAndSearch(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          strings.tr('individualDashboard'),
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          strings.tr('howCanWeHelp'),
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 24),
-        SurfaceCard(
-          color: AppColors.blueSoft,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _fetchLiveMissing,
+      color: AppColors.orange,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            strings.tr('individualDashboard'),
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            strings.tr('howCanWeHelp'),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 20),
+
+          // Search by Photo Header Card
+          SurfaceCard(
+            color: AppColors.orangeSoft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.orange,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.face_retouching_natural_rounded, color: Colors.white, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            strings.tr('searchByPhoto'),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            strings.tr('searchByPhotoSubtitle'),
+                            style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.orange,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: _isSearchingPhoto ? null : _showSearchPhotoSheet,
+                        icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                        label: Text(strings.tr('scanFace')),
+                      ),
+                    ),
+                    if (_hasSearched) ...[
+                      const SizedBox(width: 10),
+                      IconButton.filledTonal(
+                        tooltip: 'Clear search',
+                        onPressed: () {
+                          setState(() {
+                            _hasSearched = false;
+                            _searchPhotoPath = null;
+                            _photoMatchResult = null;
+                          });
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                    ],
+                  ],
+                ),
+
+                // Photo search status & results
+                if (_isSearchingPhoto) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.orange),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          strings.tr('scanningFaces'),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else if (_hasSearched && _photoMatchResult != null) ...[
+                  const SizedBox(height: 16),
+                  if (_photoMatchResult!['top_match'] != null) ...[
+                    _buildCandidateMatchCard(_photoMatchResult!['top_match'])
+                  ] else ...[
+                    SurfaceCard(
+                      child: Column(
+                        children: [
+                          const Icon(Icons.person_search_outlined, size: 36, color: AppColors.muted),
+                          const SizedBox(height: 8),
+                          Text(
+                            strings.tr('noMatchFound'),
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 12),
+                          SecondaryButton(
+                            label: 'fileGeneralFoundReport',
+                            onPressed: () => openScreen(
+                              context,
+                              FoundPersonScreen(initialPhotoUrl: _searchPhotoPath),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+          Row(
             children: [
-              const Icon(Icons.info_outline_rounded, color: AppColors.navy, size: 20),
+              Expanded(
+                child: ActionTile(
+                  icon: Icons.person_search_outlined,
+                  title: 'foundSomeone',
+                  subtitle: 'shareFoundInformation',
+                  iconColor: AppColors.green,
+                  iconBackground: AppColors.greenSoft,
+                  onTap: () => openScreen(context, const FoundPersonScreen()),
+                ),
+              ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  strings.tr('onlyFamilyCanReportNotice'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: ActionTile(
+                  icon: Icons.local_hospital_outlined,
+                  title: 'nearbyHelpCentres',
+                  subtitle: 'helpCentresFromServer',
+                  onTap: () => openScreen(context, const HelpCentresScreen()),
                 ),
               ),
             ],
           ),
+
+          const SizedBox(height: 24),
+
+          // Live Missing Feed
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                strings.tr('liveMissingCases'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              StatusPill(
+                '${_liveMissingReports.length} ${strings.tr('activeCases')}',
+                color: AppColors.navy,
+                background: AppColors.blueSoft,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            strings.tr('liveMissingSubtitle'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 14),
+
+          if (_isLoadingFeed) ...[
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: CircularProgressIndicator(color: AppColors.orange),
+              ),
+            ),
+          ] else if (_liveMissingReports.isEmpty) ...[
+            EmptyState(
+              title: 'noActiveMissingCases',
+              message: 'pullToRefresh',
+              icon: Icons.person_search_outlined,
+            ),
+          ] else ...[
+            for (final report in _liveMissingReports) ...[
+              _buildMissingReportCard(report),
+              const SizedBox(height: 12),
+            ],
+          ],
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCandidateMatchCard(Map<String, dynamic> match) {
+    final strings = context.l10n;
+    final score = (match['similarity_score'] as num?)?.toDouble() ?? 0.0;
+
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppPhoto(
+                photoUrl: match['photo_url']?.toString(),
+                width: 68,
+                height: 68,
+                borderRadius: 12,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            match['person_name']?.toString() ?? 'Missing Person',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        StatusPill(
+                          '${score.toStringAsFixed(0)}% match',
+                          color: AppColors.green,
+                          background: AppColors.greenSoft,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${match['age'] != null ? '${match['age']} yrs' : ''}${match['gender'] != null ? ' • ${match['gender']}' : ''}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (match['last_seen_location_name'] != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Last seen: ${match['last_seen_location_name']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.orangeSoft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.orange),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    strings.tr('possibleMatchNotice'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.orange,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            label: 'linkToThisCase',
+            icon: Icons.assignment_turned_in_outlined,
+            onPressed: () {
+              openScreen(
+                context,
+                FoundPersonScreen(
+                  initialName: match['person_name']?.toString(),
+                  initialAge: match['age']?.toString(),
+                  initialDescription: match['description']?.toString(),
+                  initialPhotoUrl: _searchPhotoPath,
+                  matchedMissingReportId: match['missing_report_id']?.toString(),
+                  similarityScore: score,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMissingReportCard(dynamic report) {
+    final caseRecord = CaseRecord(
+      id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+      name: report['person_name']?.toString() ?? 'Missing Person',
+      status: report['status']?.toString() ?? 'missing',
+      detail: '${report['last_seen_location_name'] ?? ''} • ${report['description'] ?? ''}',
+      age: report['age']?.toString(),
+      gender: report['gender']?.toString(),
+      location: report['last_seen_location_name']?.toString(),
+      latitude: (report['last_seen_latitude'] as num?)?.toDouble(),
+      longitude: (report['last_seen_longitude'] as num?)?.toDouble(),
+      lastSeenTime: report['last_seen_time']?.toString(),
+      description: report['description']?.toString(),
+      emergencyContact: report['reporter_contact']?.toString(),
+      photoUrl: report['photo_url']?.toString(),
+      isMyReport: false,
+      createdAt: report['created_at'] != null ? DateTime.tryParse(report['created_at']) : null,
+    );
+
+    return SurfaceCard(
+      child: InkWell(
+        onTap: () => openScreen(context, CaseDetailsScreen(caseRecord: caseRecord)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AppPhoto(
+                  photoUrl: report['photo_url']?.toString(),
+                  width: 60,
+                  height: 60,
+                  borderRadius: 12,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              caseRecord.name,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          StatusPill(caseRecord.status),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${caseRecord.age != null ? 'Age: ${caseRecord.age}' : ''}${caseRecord.gender != null ? ' • ${caseRecord.gender}' : ''}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      if (caseRecord.location != null && caseRecord.location!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 12, color: AppColors.orange),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                caseRecord.location!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (caseRecord.description != null && caseRecord.description!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                caseRecord.description!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.inkMuted, height: 1.35),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: AppColors.greenSoft,
+                    foregroundColor: AppColors.green,
+                  ),
+                  onPressed: () {
+                    openScreen(
+                      context,
+                      FoundPersonScreen(
+                        initialName: caseRecord.name,
+                        initialAge: caseRecord.age,
+                        initialDescription: caseRecord.description,
+                        matchedMissingReportId: report['id']?.toString(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.person_pin_rounded, size: 16),
+                  label: const Text('Found this person'),
+                ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
-        ActionTile(
-          icon: Icons.person_search_outlined,
-          title: 'foundSomeone',
-          subtitle: 'shareFoundInformation',
-          iconColor: AppColors.green,
-          iconBackground: AppColors.greenSoft,
-          onTap: () => openScreen(context, const FoundPersonScreen()),
-        ),
-        const SizedBox(height: 10),
-        ActionTile(
-          icon: Icons.assignment_outlined,
-          title: 'myReports',
-          subtitle: 'reviewSubmittedCases',
-          onTap: () => openScreen(context, const CasesScreen(searchMode: false)),
-        ),
-        const SizedBox(height: 10),
-        ActionTile(
-          icon: Icons.local_hospital_outlined,
-          title: 'nearbyHelpCentres',
-          subtitle: 'helpCentresFromServer',
-          onTap: () => openScreen(context, const HelpCentresScreen()),
-        ),
-        const SizedBox(height: 10),
-        ActionTile(
-          icon: Icons.search_rounded,
-          title: 'searchCases',
-          subtitle: 'searchCasesSubtitle',
-          onTap: () => openScreen(context, const CasesScreen(searchMode: true)),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -468,44 +942,11 @@ class StaffDashboard extends StatefulWidget {
 
 class _StaffDashboardState extends State<StaffDashboard> {
   int index = 1;
-  List<CaseRecord> _allCases = [];
-  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadCases();
-  }
-
-  Future<void> _loadCases() async {
-    final reportService = context.read<ReportService>();
-    final missing = await reportService.fetchMissingReports();
-    final found = await reportService.fetchFoundReports();
-    
-    final List<CaseRecord> records = [];
-    for (var report in missing) {
-      records.add(CaseRecord(
-        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
-        name: report['person_name']?.toString() ?? 'Unknown',
-        status: report['status']?.toString() ?? 'pending',
-        detail: report['description']?.toString() ?? '',
-      ));
-    }
-    for (var report in found) {
-      records.add(CaseRecord(
-        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
-        name: report['person_name']?.toString() ?? 'Unknown',
-        status: report['status']?.toString() ?? 'pending',
-        detail: report['description']?.toString() ?? '',
-      ));
-    }
-
-    if (mounted) {
-      setState(() {
-        _allCases = records;
-        _isLoading = false;
-      });
-    }
+    CaseService.instance.syncFromBackend();
   }
 
   @override
@@ -1745,25 +2186,11 @@ class _ProfileContentState extends State<ProfileContent> {
         ),
         const SizedBox(height: 10),
         ActionTile(
-          key: const Key('profile-settings'),
-          icon: Icons.settings_outlined,
-          title: 'settings',
-          onTap: () => openScreen(context, const SettingsScreen()),
-        ),
-        const SizedBox(height: 10),
-        ActionTile(
           key: const Key('profile-language'),
           icon: Icons.language_rounded,
           title: 'language',
           subtitle: context.l10n.currentLanguageName,
           onTap: () => openScreen(context, const LanguageScreen()),
-        ),
-        const SizedBox(height: 10),
-        ActionTile(
-          key: const Key('profile-notifications'),
-          icon: Icons.notifications_none_rounded,
-          title: 'caseNotifications',
-          onTap: () => openScreen(context, const NotificationsScreen()),
         ),
         const SizedBox(height: 10),
         ActionTile(
