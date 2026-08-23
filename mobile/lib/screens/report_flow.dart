@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'case_details_screen.dart';
 import 'dashboards.dart';
+import '../services/report_service.dart';
+import 'package:provider/provider.dart';
 
 class MissingReportDraft {
   MissingReportDraft({
@@ -830,7 +832,7 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  void _submit() async {
     if (name.text.trim().isEmpty || location == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.tr('completeFoundRequiredFields'))),
@@ -929,7 +931,7 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 28),
-        PrimaryButton(label: 'submitFoundReport', onPressed: _submit),
+        PrimaryButton(label: 'submitFoundReport', onPressed: context.watch<ReportService>().isLoading ? null : _submit),
       ],
     ),
   );

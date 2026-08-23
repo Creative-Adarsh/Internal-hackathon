@@ -1,34 +1,52 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { FamilyMembersService } from './family-members.service';
 import { CreateFamilyMemberDto } from './dto/create-family-member.dto';
 import { UpdateFamilyMemberDto } from './dto/update-family-member.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
 
+@UseGuards(JwtAuthGuard)
 @Controller('family-members')
 export class FamilyMembersController {
-  constructor(private readonly familyMembersService: FamilyMembersService) {}
+  constructor(private readonly service: FamilyMembersService) {}
 
   @Post()
-  create(@Body() createFamilyMemberDto: CreateFamilyMemberDto) {
-    return this.familyMembersService.create(createFamilyMemberDto);
+  create(@Body() dto: CreateFamilyMemberDto) {
+    return this.service.create(dto);
+  }
+
+  @Post('batch')
+  batchCreate(@CurrentUser('userId') userId: string, @Body() dtos: CreateFamilyMemberDto[]) {
+    return this.service.batchCreate(userId, dtos);
   }
 
   @Get()
-  findAll() {
-    return this.familyMembersService.findAll();
+  findAll(@Query('family_id') familyId?: string) {
+    return this.service.findAll(familyId);
   }
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.familyMembersService.findOne(+id);
+    return this.service.findOne(id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateFamilyMemberDto: UpdateFamilyMemberDto) {
-    return this.familyMembersService.update(+id, updateFamilyMemberDto);
+  update(@Param('id') id: string, @Body() dto: UpdateFamilyMemberDto) {
+    return this.service.update(id, dto);
   }
 
   @Delete(':id')
   remove(@Param('id') id: string) {
-    return this.familyMembersService.remove(+id);
+    return this.service.remove(id);
   }
 }

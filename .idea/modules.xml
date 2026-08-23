@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/Internal-hackathon.iml" filepath="$PROJECT_DIR$/.idea/Internal-hackathon.iml" />
+<<<<<<< HEAD
       <module fileurl="file://$PROJECT_DIR$/mobile/linux/flutter/ephemeral/.plugin_symlinks/jni/android/android.iml" filepath="$PROJECT_DIR$/mobile/linux/flutter/ephemeral/.plugin_symlinks/jni/android/android.iml" />
       <module fileurl="file://$PROJECT_DIR$/mobile/windows/flutter/ephemeral/.plugin_symlinks/jni/android/android2.iml" filepath="$PROJECT_DIR$/mobile/windows/flutter/ephemeral/.plugin_symlinks/jni/android/android2.iml" />
       <module fileurl="file://$PROJECT_DIR$/mobile/android/android3.iml" filepath="$PROJECT_DIR$/mobile/android/android3.iml" />
@@ -12,6 +13,8 @@
       <module fileurl="file://$PROJECT_DIR$/mobile/linux/flutter/ephemeral/.plugin_symlinks/jni/example/android/app/src/main/kotlin/kotlin2.iml" filepath="$PROJECT_DIR$/mobile/linux/flutter/ephemeral/.plugin_symlinks/jni/example/android/app/src/main/kotlin/kotlin2.iml" />
       <module fileurl="file://$PROJECT_DIR$/mobile/windows/flutter/ephemeral/.plugin_symlinks/jni/example/android/app/src/main/main.iml" filepath="$PROJECT_DIR$/mobile/windows/flutter/ephemeral/.plugin_symlinks/jni/example/android/app/src/main/main.iml" />
       <module fileurl="file://$PROJECT_DIR$/mobile/linux/flutter/ephemeral/.plugin_symlinks/jni/example/android/app/src/main/main2.iml" filepath="$PROJECT_DIR$/mobile/linux/flutter/ephemeral/.plugin_symlinks/jni/example/android/app/src/main/main2.iml" />
+=======
+>>>>>>> 18a6e6c2a6eb6433150f8d5005ab7ce8154f276c
     </modules>
   </component>
 </project>

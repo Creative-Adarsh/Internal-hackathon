@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/services.dart';
@@ -13,12 +16,14 @@ import '../models/app_models.dart';
 import '../services/case_service.dart';
 import '../services/location_service.dart';
 import '../services/profile_services.dart';
+import '../services/report_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'case_details_screen.dart';
 import 'onboarding.dart';
 import 'profile_flow.dart';
 import 'report_flow.dart';
+import 'package:provider/provider.dart';
 
 class FamilyDashboard extends StatefulWidget {
   const FamilyDashboard({
@@ -320,6 +325,34 @@ class IndividualDashboard extends StatefulWidget {
 
 class _IndividualDashboardState extends State<IndividualDashboard> {
   int index = 0;
+  List<CaseRecord> _fetchedCases = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCases();
+  }
+
+  Future<void> _loadCases() async {
+    final reportService = context.read<ReportService>();
+    final missing = await reportService.fetchMissingReports();
+    final List<CaseRecord> records = [];
+    for (var report in missing) {
+      records.add(CaseRecord(
+        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+        name: report['person_name']?.toString() ?? 'Unknown',
+        status: report['status']?.toString() ?? 'pending',
+        detail: report['description']?.toString() ?? '',
+      ));
+    }
+    if (mounted) {
+      setState(() {
+        _fetchedCases = records;
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +468,45 @@ class StaffDashboard extends StatefulWidget {
 
 class _StaffDashboardState extends State<StaffDashboard> {
   int index = 1;
+  List<CaseRecord> _allCases = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCases();
+  }
+
+  Future<void> _loadCases() async {
+    final reportService = context.read<ReportService>();
+    final missing = await reportService.fetchMissingReports();
+    final found = await reportService.fetchFoundReports();
+    
+    final List<CaseRecord> records = [];
+    for (var report in missing) {
+      records.add(CaseRecord(
+        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+        name: report['person_name']?.toString() ?? 'Unknown',
+        status: report['status']?.toString() ?? 'pending',
+        detail: report['description']?.toString() ?? '',
+      ));
+    }
+    for (var report in found) {
+      records.add(CaseRecord(
+        id: report['case_code']?.toString() ?? report['id']?.toString() ?? '',
+        name: report['person_name']?.toString() ?? 'Unknown',
+        status: report['status']?.toString() ?? 'pending',
+        detail: report['description']?.toString() ?? '',
+      ));
+    }
+
+    if (mounted) {
+      setState(() {
+        _allCases = records;
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1550,6 +1622,8 @@ class _ProfileContentState extends State<ProfileContent> {
     try {
       await _profileStore.clearSession();
       if (!mounted) return;
+      await context.read<AuthService>().logout();
+      if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const SplashScreen()),
         (_) => false,
@@ -1599,6 +1673,56 @@ class _ProfileContentState extends State<ProfileContent> {
                           context.l10n.tr(widget.roleKey),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
+                        if (context.watch<AuthService>().currentUserUniqueCode != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'ID: ${context.watch<AuthService>().currentUserUniqueCode}',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.orange,
+                                ),
+                          ),
+                        ],
+                        if (context.watch<AuthService>().currentUserEmail != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.email_outlined, size: 14, color: AppColors.slate),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.watch<AuthService>().currentUserEmail!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.verified_rounded, size: 14, color: AppColors.green),
+                            ],
+                          ),
+                        ],
+                        if (context.watch<AuthService>().currentUserPhone != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.phone_outlined, size: 14, color: AppColors.slate),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.watch<AuthService>().currentUserPhone!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.redSoft,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  context.l10n.tr('notVerified'),
+                                  style: const TextStyle(fontSize: 10, color: AppColors.red, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

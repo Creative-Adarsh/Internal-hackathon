@@ -1,26 +1,51 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateFamilyDto } from './dto/create-family.dto';
 import { UpdateFamilyDto } from './dto/update-family.dto';
 
 @Injectable()
 export class FamiliesService {
-  create(createFamilyDto: CreateFamilyDto) {
-    return 'This action adds a new family';
+  constructor(private prisma: PrismaService) {}
+
+  create(dto: CreateFamilyDto, userId: string) {
+    return this.prisma.families.create({
+      data: { family_name: dto.family_name, head_user_id: userId },
+    });
   }
 
-  findAll() {
-    return `This action returns all families`;
+  findAll(userId?: string) {
+    return this.prisma.families.findMany({
+      where: userId ? { head_user_id: userId } : undefined,
+      orderBy: { created_at: 'desc' },
+      include: { family_members: true },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} family`;
+  async findOne(id: string) {
+    const item = await this.prisma.families.findUnique({
+      where: { id },
+      include: { family_members: true },
+    });
+    if (!item) throw new NotFoundException('Family not found');
+    return item;
   }
 
-  update(id: number, updateFamilyDto: UpdateFamilyDto) {
-    return `This action updates a #${id} family`;
+  update(id: string, dto: UpdateFamilyDto) {
+    return this.prisma.families.update({ where: { id }, data: dto as any });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} family`;
+  async updateProfile(userId: string, dto: UpdateFamilyDto) {
+    const family = await this.prisma.families.findFirst({
+      where: { head_user_id: userId },
+    });
+    if (!family) throw new NotFoundException('Family not found');
+    return this.prisma.families.update({
+      where: { id: family.id },
+      data: dto as any,
+    });
+  }
+
+  remove(id: string) {
+    return this.prisma.families.delete({ where: { id } });
   }
 }
