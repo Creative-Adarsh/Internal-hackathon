@@ -30,6 +30,11 @@ export class FamiliesController {
     return this.service.findAll(mine === 'true' ? userId : undefined);
   }
 
+  @Patch('profile')
+  updateProfile(@CurrentUser('userId') userId: string, @Body() dto: UpdateFamilyDto) {
+    return this.service.updateProfile(userId, dto);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.service.findOne(id);

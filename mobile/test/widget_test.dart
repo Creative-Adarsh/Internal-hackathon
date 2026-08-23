@@ -7,8 +7,10 @@ import 'package:mobile/localization/app_localizations.dart';
 import 'package:mobile/models/app_models.dart';
 import 'package:mobile/screens/dashboards.dart';
 import 'package:mobile/screens/sangam_splash.dart';
+import 'package:mobile/services/case_service.dart';
 import 'package:mobile/services/profile_services.dart';
 import 'package:mobile/widgets/app_widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MemoryLocaleStore implements LocaleStore {
   String? languageCode;
@@ -73,6 +75,10 @@ Future<void> reachRoleSelection(
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('all supported-language catalogs contain the same keys', () {
     expect(AppLocalizations.catalogsAreComplete, isTrue);
   });
@@ -245,7 +251,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lost & Found Dashboard'), findsOneWidget);
     expect(find.text('Priority cases'), findsOneWidget);
-    expect(find.text('No cases available'), findsOneWidget);
+    expect(find.text('Rohan Verma'), findsOneWidget);
   });
 
   testWidgets('data-driven dashboards start empty', (tester) async {
@@ -464,4 +470,88 @@ void main() {
     expect(store.sessionCleared, isTrue);
     expect(find.text('Get started'), findsOneWidget);
   });
+
+  testWidgets(
+    'registered cases are clickable and open detailed CaseDetailsScreen',
+    (tester) async {
+      const testCase = CaseRecord(
+        id: 'MISS-9999',
+        name: 'Pooja Sharma',
+        status: 'missing',
+        age: '24',
+        gender: 'Female',
+        relationship: 'Daughter',
+        location: '30.2664, 78.0435 (Near Gate 2)',
+        latitude: 30.2664,
+        longitude: 78.0435,
+        lastSeenTime: '11:00 AM',
+        emergencyContact: '+91 98765 00000',
+        reporterName: 'Ramesh Sharma',
+        description: 'Wearing red dupatta and blue salwar',
+        detail: 'Near Gate 2 • 11:00 AM • Red dupatta',
+        isMyReport: true,
+      );
+
+      await tester.pumpWidget(
+        KumbhConnectApp(
+          localeStore: _MemoryLocaleStore(),
+          home: const CasesScreen(records: [testCase]),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pooja Sharma'), findsOneWidget);
+      expect(find.text('MISS-9999'), findsOneWidget);
+      expect(find.text('Case Details'), findsOneWidget);
+
+      // Tap the case card to open details
+      await tester.tap(find.text('Pooja Sharma'));
+      await tester.pumpAndSettle();
+
+      // Verify that full case details screen is open
+      expect(find.text('Pooja Sharma'), findsWidgets);
+      expect(find.text('MISS-9999'), findsWidgets);
+      expect(find.text('Wearing red dupatta and blue salwar'), findsOneWidget);
+      expect(find.text('Get Directions'), findsOneWidget);
+      expect(find.text('Ramesh Sharma'), findsOneWidget);
+      expect(find.text('Share Case'), findsOneWidget);
+      expect(find.text('Mark as Reunited'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'new case added to CaseService immediately appears in My Reports',
+    (tester) async {
+      const liveReport = CaseRecord(
+        id: 'MISS-7777',
+        name: 'Ananya Verma',
+        status: 'missing',
+        age: '10',
+        gender: 'Female',
+        detail: 'Kedarpur • 10:15 AM',
+        isMyReport: true,
+      );
+
+      await tester.pumpWidget(
+        KumbhConnectApp(
+          localeStore: _MemoryLocaleStore(),
+          home: const IndividualDashboard(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open My Reports via ActionTile
+      await tester.tap(find.text('My reports'));
+      await tester.pumpAndSettle();
+
+      // Submit case dynamically
+      await CaseService.instance.addCase(liveReport);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Verify case appears dynamically in My Reports
+      expect(find.text('Ananya Verma'), findsOneWidget);
+      expect(find.text('MISS-7777'), findsOneWidget);
+    },
+  );
 }

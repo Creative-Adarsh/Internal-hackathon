@@ -13,6 +13,8 @@ abstract final class AppColors {
   static const greenSoft = Color(0xFFE8F6EF);
   static const red = Color(0xFFD74747);
   static const redSoft = Color(0xFFFFECEC);
+  static const blue = Color(0xFF233876);
+  static const slate = Color(0xFF657084);
   static const border = Color(0xFFE8E4DE);
   static const map = Color(0xFFEAF1E7);
 }

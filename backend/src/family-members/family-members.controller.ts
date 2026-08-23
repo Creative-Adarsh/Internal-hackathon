@@ -13,6 +13,7 @@ import { FamilyMembersService } from './family-members.service';
 import { CreateFamilyMemberDto } from './dto/create-family-member.dto';
 import { UpdateFamilyMemberDto } from './dto/update-family-member.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('family-members')
@@ -22,6 +23,11 @@ export class FamilyMembersController {
   @Post()
   create(@Body() dto: CreateFamilyMemberDto) {
     return this.service.create(dto);
+  }
+
+  @Post('batch')
+  batchCreate(@CurrentUser('userId') userId: string, @Body() dtos: CreateFamilyMemberDto[]) {
+    return this.service.batchCreate(userId, dtos);
   }
 
   @Get()

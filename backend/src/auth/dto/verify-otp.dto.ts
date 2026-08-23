@@ -12,4 +12,5 @@ export class VerifyOtpDto {
   @IsOptional() @IsString() full_name?: string;
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsIn(['individual', 'family_head']) role?: string;
+  @IsOptional() verify_only?: boolean;
 }
