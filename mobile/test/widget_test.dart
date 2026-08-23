@@ -7,6 +7,7 @@ import 'package:mobile/localization/app_localizations.dart';
 import 'package:mobile/models/app_models.dart';
 import 'package:mobile/screens/dashboards.dart';
 import 'package:mobile/screens/sangam_splash.dart';
+import 'package:mobile/screens/staff_flow.dart';
 import 'package:mobile/services/case_service.dart';
 import 'package:mobile/services/profile_services.dart';
 import 'package:mobile/widgets/app_widgets.dart';
@@ -554,4 +555,43 @@ void main() {
       expect(find.text('MISS-7777'), findsOneWidget);
     },
   );
+
+  testWidgets('AI match review uses an offline score without auto-confirming', (
+    tester,
+  ) async {
+    const missingCase = CaseRecord(
+      id: 'MISS-AI-1',
+      name: 'Missing Person',
+      status: 'missing',
+      detail: 'Active missing-person report',
+    );
+    const foundCase = CaseRecord(
+      id: 'FOUND-AI-1',
+      name: 'Found Person',
+      status: 'found',
+      detail: 'Awaiting officer review',
+    );
+
+    await tester.pumpWidget(
+      KumbhConnectApp(
+        localeStore: _MemoryLocaleStore(),
+        home: const MatchReviewScreen(
+          caseRecord: missingCase,
+          possibleMatch: foundCase,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final runCheck = find.text('Run AI check');
+    await tester.ensureVisible(runCheck);
+    await tester.tap(runCheck);
+    await tester.pumpAndSettle();
+
+    expect(find.text('87% match'), findsOneWidget);
+    expect(find.text('offline result'), findsOneWidget);
+    expect(find.text('Verify & Confirm'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
+    expect(find.text('Case resolved'), findsNothing);
+  });
 }
