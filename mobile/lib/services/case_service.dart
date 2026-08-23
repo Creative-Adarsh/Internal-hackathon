@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_models.dart';
+import 'api_client.dart';
 
 class CaseService {
   CaseService._internal() {
@@ -14,69 +15,13 @@ class CaseService {
   static const String _storageKey = 'kumbh_cases_data_v1';
 
   final ValueNotifier<List<CaseRecord>> casesNotifier =
-      ValueNotifier<List<CaseRecord>>(_seedCases);
+      ValueNotifier<List<CaseRecord>>([]);
 
   List<CaseRecord> get allCases => List.unmodifiable(casesNotifier.value);
 
   List<CaseRecord> get myReports => List.unmodifiable(
         casesNotifier.value.where((c) => c.isMyReport).toList(),
       );
-
-  static final List<CaseRecord> _seedCases = [
-    CaseRecord(
-      id: 'MISS-1042',
-      name: 'Rohan Verma',
-      status: 'missing',
-      age: '8',
-      gender: 'Male',
-      relationship: 'Son',
-      lastSeenTime: '08:30 AM Today',
-      location: '30.2664, 78.0435',
-      latitude: 30.2664,
-      longitude: 78.0435,
-      description: 'Wearing yellow t-shirt and blue jeans, carrying small red water bottle.',
-      emergencyContact: '+91 98765 43210',
-      reporterName: 'Sunita Verma',
-      isMyReport: true,
-      createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-      detail: 'Mothrowala Road, Kedarpur • 08:30 AM • Wearing yellow t-shirt',
-    ),
-    CaseRecord(
-      id: 'FND-2091',
-      name: 'Shanti Devi',
-      status: 'found',
-      age: '68',
-      gender: 'Female',
-      lastSeenTime: '09:15 AM Today',
-      location: '30.2678, 78.0420',
-      latitude: 30.2678,
-      longitude: 78.0420,
-      description: 'Wearing green traditional saree, speaks Hindi, currently safe at Help Desk #1.',
-      emergencyContact: '+91 135 2533105',
-      reporterName: 'Doon Centre Volunteer',
-      isMyReport: false,
-      createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-      detail: 'Near Doon University Gate 1 • 09:15 AM • Safe at Help Desk',
-    ),
-    CaseRecord(
-      id: 'MISS-3088',
-      name: 'Vikram Joshi',
-      status: 'reunited',
-      age: '12',
-      gender: 'Male',
-      relationship: 'Brother',
-      lastSeenTime: 'Yesterday 04:00 PM',
-      location: '30.2650, 78.0440',
-      latitude: 30.2650,
-      longitude: 78.0440,
-      description: 'Reunited successfully with family at Lost & Found Help Centre.',
-      emergencyContact: '+91 94120 12345',
-      reporterName: 'Akshit Joshi',
-      isMyReport: true,
-      createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      detail: 'Reunited at Lost & Found Centre • Case Resolved',
-    ),
-  ];
 
   Future<void> _init() async {
     try {
@@ -87,12 +32,48 @@ class CaseService {
         final loaded = decoded
             .map((item) => CaseRecord.fromJson(item as Map<String, dynamic>))
             .toList();
-        if (loaded.isNotEmpty) {
-          casesNotifier.value = loaded;
-        }
+        casesNotifier.value = loaded;
       }
     } catch (e) {
       debugPrint('Error loading saved cases: $e');
+    }
+    syncFromBackend();
+  }
+
+  Future<void> syncFromBackend() async {
+    try {
+      final response = await ApiClient.get('/missing-reports');
+      if (response.statusCode == 200) {
+        final list = jsonDecode(response.body) as List<dynamic>;
+        final current = List<CaseRecord>.from(casesNotifier.value);
+        for (final item in list) {
+          final caseCode = item['case_code']?.toString() ?? item['id']?.toString() ?? '';
+          final exists = current.any((c) => c.id == caseCode || c.id == item['id']);
+          if (!exists) {
+            current.add(CaseRecord(
+              id: caseCode,
+              name: item['person_name']?.toString() ?? 'Unknown',
+              status: item['status']?.toString() ?? 'missing',
+              detail: '${item['last_seen_location_name'] ?? ''} • ${item['description'] ?? ''}',
+              age: item['age']?.toString(),
+              gender: item['gender']?.toString(),
+              location: item['last_seen_location_name']?.toString(),
+              latitude: (item['last_seen_latitude'] as num?)?.toDouble(),
+              longitude: (item['last_seen_longitude'] as num?)?.toDouble(),
+              lastSeenTime: item['last_seen_time']?.toString(),
+              description: item['description']?.toString(),
+              emergencyContact: item['reporter_contact']?.toString(),
+              photoUrl: item['photo_url']?.toString(),
+              isMyReport: false,
+              createdAt: item['created_at'] != null ? DateTime.tryParse(item['created_at']) : null,
+            ));
+          }
+        }
+        casesNotifier.value = current;
+        await _saveToStorage();
+      }
+    } catch (e) {
+      debugPrint('Sync cases error: $e');
     }
   }
 

@@ -1,11 +1,13 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'localization/app_localizations.dart';
 import 'screens/onboarding.dart';
+import 'services/auth_service.dart';
+import 'services/report_service.dart';
 import 'theme/app_theme.dart';
 
 abstract interface class LocaleStore {
@@ -77,22 +79,28 @@ class _KumbhConnectAppState extends State<KumbhConnectApp> {
 
   @override
   Widget build(BuildContext context) {
-    return AppLocaleScope(
-      locale: _locale,
-      onLocaleChanged: _setLocale,
-      child: MaterialApp(
-        onGenerateTitle: (context) => context.l10n.appName,
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => ReportService()),
+      ],
+      child: AppLocaleScope(
         locale: _locale,
-        supportedLocales: AppLanguages.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: widget.home,
+        onLocaleChanged: _setLocale,
+        child: MaterialApp(
+          onGenerateTitle: (context) => context.l10n.appName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          locale: _locale,
+          supportedLocales: AppLanguages.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: widget.home,
+        ),
       ),
     );
   }

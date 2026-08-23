@@ -1,6 +1,8 @@
+import 'dart:io' show File;
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 
 Future<T?> openScreen<T>(BuildContext context, Widget screen) =>
@@ -462,6 +464,78 @@ class EmptyState extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class AppPhoto extends StatelessWidget {
+  const AppPhoto({
+    super.key,
+    required this.photoUrl,
+    this.width = 64,
+    this.height = 64,
+    this.borderRadius = 12,
+    this.fallbackIcon = Icons.person_rounded,
+  });
+
+  final String? photoUrl;
+  final double width;
+  final double height;
+  final double borderRadius;
+  final IconData fallbackIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = photoUrl?.trim() ?? '';
+    if (raw.isEmpty) {
+      return _buildFallback();
+    }
+
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('/uploads/') || raw.startsWith('uploads/')) {
+      final resolved = ApiClient.resolveUrl(raw);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Image.network(
+          resolved,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildFallback(),
+        ),
+      );
+    }
+
+    try {
+      final file = File(raw);
+      if (file.existsSync()) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(borderRadius),
+          child: Image.file(
+            file,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => _buildFallback(),
+          ),
+        );
+      }
+    } catch (_) {}
+
+    return _buildFallback();
+  }
+
+  Widget _buildFallback() {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.blueSoft,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Center(
+        child: Icon(fallbackIcon, size: width * 0.45, color: AppColors.navy),
       ),
     );
   }

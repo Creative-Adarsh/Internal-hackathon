@@ -4,6 +4,7 @@ abstract final class AppColors {
   static const background = Color(0xFFFFF9F2);
   static const surface = Color(0xFFFFFFFF);
   static const ink = Color(0xFF182033);
+  static const inkMuted = Color(0xFF4A5568);
   static const navy = Color(0xFF233876);
   static const muted = Color(0xFF657084);
   static const orange = Color(0xFFE86F2D);

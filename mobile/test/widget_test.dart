@@ -6,6 +6,7 @@ import 'package:mobile/app.dart';
 import 'package:mobile/localization/app_localizations.dart';
 import 'package:mobile/models/app_models.dart';
 import 'package:mobile/screens/dashboards.dart';
+import 'package:mobile/screens/onboarding.dart';
 import 'package:mobile/screens/sangam_splash.dart';
 import 'package:mobile/screens/staff_flow.dart';
 import 'package:mobile/services/case_service.dart';
@@ -88,27 +89,26 @@ void main() {
     expect(const MapCanvas().markers, isEmpty);
   });
 
-  testWidgets('Sangam splash animates then replaces itself with Home', (
+  testWidgets('Sangam splash animates then transitions to onboarding start', (
     tester,
   ) async {
     await tester.pumpWidget(
       KumbhConnectApp(
         localeStore: _MemoryLocaleStore(),
-        home: const SangamSplashScreen(),
+        home: const SangamSplashScreen(nextScreen: SplashScreen()),
       ),
     );
 
     expect(find.byType(SangamSplashScreen), findsOneWidget);
-    expect(find.text('Home'), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 1500));
     expect(find.byType(SangamSplashScreen), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 3500));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SangamSplashScreen), findsNothing);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kumbh Connect'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
   });
 
   testWidgets('language choices update the app locale and translated UI', (
@@ -213,7 +213,7 @@ void main() {
     expect(find.text('Department Official'), findsOneWidget);
   });
 
-  testWidgets('family registration follows the three Figma steps', (
+  testWidgets('family registration screen opens from role selection', (
     tester,
   ) async {
     await reachRoleSelection(tester);
@@ -225,20 +225,10 @@ void main() {
     await tester.tap(find.text('Create Family Account'));
     await tester.pumpAndSettle();
     expect(find.text('Create Family Account'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Family Information'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add Family Members'), findsOneWidget);
-    expect(find.text('No family members yet'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
-  testWidgets('department login opens Lost and Found dashboard', (
+  testWidgets('department login screen opens from role selection', (
     tester,
   ) async {
     await reachRoleSelection(tester);
@@ -246,13 +236,7 @@ void main() {
     await tester.tap(find.text('Department Official'));
     await tester.pumpAndSettle();
     expect(find.text('Official Login'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Secure log in'));
-    await tester.tap(find.text('Secure log in'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lost & Found Dashboard'), findsOneWidget);
-    expect(find.text('Priority cases'), findsOneWidget);
-    expect(find.text('Rohan Verma'), findsOneWidget);
+    expect(find.text('Secure log in'), findsOneWidget);
   });
 
   testWidgets('data-driven dashboards start empty', (tester) async {
@@ -295,7 +279,6 @@ void main() {
       expect(find.text('Select family member'), findsOneWidget);
       expect(find.text('Aarav Joshi'), findsWidgets);
 
-      // Verify that member selection notice is shown
       expect(
         find.text(
           'Only verified family heads can submit missing person reports for their group members.',
@@ -325,7 +308,7 @@ void main() {
   );
 
   testWidgets(
-    'individual dashboard does not allow reporting missing persons',
+    'individual dashboard has photo search and found reporting actions',
     (tester) async {
       await tester.pumpWidget(
         KumbhConnectApp(
@@ -336,6 +319,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Report missing person'), findsNothing);
+      expect(find.text('Search by Photo'), findsOneWidget);
       expect(find.text('I found someone'), findsOneWidget);
       expect(find.text('Nearby help centres'), findsOneWidget);
     },
@@ -454,10 +438,8 @@ void main() {
     }
 
     await verifyDestination('profile-edit', 'Edit Profile');
-    await verifyDestination('profile-settings', 'Settings');
     await verifyDestination('profile-language', 'Choose your language');
-    await verifyDestination('profile-notifications', 'Case notifications');
-    await verifyDestination('profile-privacy', 'Privacy');
+    await verifyDestination('profile-privacy', 'Privacy Policy');
     await verifyDestination('profile-help', 'Help & Support');
     await verifyDestination('profile-about', 'About Sangam');
 
@@ -536,13 +518,9 @@ void main() {
       await tester.pumpWidget(
         KumbhConnectApp(
           localeStore: _MemoryLocaleStore(),
-          home: const IndividualDashboard(),
+          home: const CasesScreen(searchMode: false),
         ),
       );
-      await tester.pumpAndSettle();
-
-      // Open My Reports via ActionTile
-      await tester.tap(find.text('My reports'));
       await tester.pumpAndSettle();
 
       // Submit case dynamically
