@@ -27,8 +27,8 @@ export class AuthService {
 
     const password_hash = await bcrypt.hash(dto.password, 10);
     const role = dto.role ?? 'individual';
-    const uniquePrefix = role === 'family_head' ? 'FAM' : role === 'lost_found' ? 'STF' : 'IND';
-    const unique_code = `${uniquePrefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const baseCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const unique_code = role === 'family_head' ? `${baseCode}-01` : role === 'lost_found' ? `${baseCode}-99` : `${baseCode}-00`;
 
     const user = await this.prisma.users.create({
       data: {
@@ -38,24 +38,22 @@ export class AuthService {
         password_hash,
         role: role as any,
         is_approved: role === 'individual' || role === 'family_head',
-        is_verified: false,
+        is_verified: true,
         unique_code,
       },
     });
 
     if (role === 'family_head') {
-      const family_code = `FGRP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       await this.prisma.families.create({
         data: {
           family_name: `${dto.full_name}'s Family`,
           head_user_id: user.id,
-          family_code,
+          family_code: baseCode,
         }
       });
     }
 
-    await this.requestOtp({ email });
-    return { requires_verification: true, email };
+    return this.sign(user);
   }
 
   async login(dto: LoginDto) {
@@ -118,11 +116,15 @@ export class AuthService {
 
     await this.prisma.otp_codes.deleteMany({ where: { email } });
 
+    if (dto.verify_only) {
+      return { verified: true, email };
+    }
+
     let user = await this.prisma.users.findFirst({ where: { email } });
     if (!user) {
       const role = dto.role ?? 'individual';
-      const uniquePrefix = role === 'family_head' ? 'FAM' : role === 'lost_found' ? 'STF' : 'IND';
-      const unique_code = `${uniquePrefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      const baseCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const unique_code = role === 'family_head' ? `${baseCode}-01` : role === 'lost_found' ? `${baseCode}-99` : `${baseCode}-00`;
 
       user = await this.prisma.users.create({
         data: {
@@ -137,12 +139,11 @@ export class AuthService {
       });
 
       if (role === 'family_head') {
-        const family_code = `FGRP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
         await this.prisma.families.create({
           data: {
             family_name: `${user.full_name}'s Family`,
             head_user_id: user.id,
-            family_code,
+            family_code: baseCode,
           }
         });
       }

@@ -1,11 +1,14 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import '../services/api_client.dart';
 
 import '../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
 import '../services/auth_service.dart';
-import 'package:provider/provider.dart';
 
 class SaffronRoleSelectScreen extends StatelessWidget {
   const SaffronRoleSelectScreen({super.key});
@@ -269,27 +272,242 @@ class _DepartmentLoginScreenState extends State<DepartmentLoginScreen> {
   );
 }
 
-class FamilySignUpScreen extends StatelessWidget {
+class FamilySignUpScreen extends StatefulWidget {
   const FamilySignUpScreen({super.key});
+
+  @override
+  State<FamilySignUpScreen> createState() => _FamilySignUpScreenState();
+}
+
+class _FamilySignUpScreenState extends State<FamilySignUpScreen> {
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isEmailVerified = false;
+  bool _isLoading = false;
+  String? _photoPath;
+  final _picker = ImagePicker();
+
+  Future<void> _takePhoto() async {
+    final image = await _picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 80,
+      maxWidth: 800,
+    );
+    if (image != null && mounted) {
+      setState(() => _photoPath = image.path);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verifyEmail() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) return;
+
+    final authService = context.read<AuthService>();
+    final success = await authService.requestOtp(email);
+    if (!success || !mounted) return;
+
+    final codeController = TextEditingController();
+    final verified = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.l10n.tr('verifyEmail')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.l10n.tr('otpSentMessage')),
+            const SizedBox(height: 16),
+            TextField(
+              controller: codeController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(hintText: context.l10n.tr('enterOtp')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(context.l10n.tr('cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final ok = await authService.verifyOtpOnly(email, codeController.text.trim());
+              if (mounted) Navigator.pop(ctx, ok);
+            },
+            child: Text(context.l10n.tr('verify')),
+          ),
+        ],
+      ),
+    );
+
+    if (verified == true && mounted) {
+      setState(() => _isEmailVerified = true);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification failed or cancelled')),
+      );
+    }
+  }
+
+  void _continue() async {
+    if (!_isEmailVerified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tr('pleaseVerifyEmailFirst'))),
+      );
+      return;
+    }
+    if (_photoPath == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tr('photoRequired'))),
+      );
+      return;
+    }
+    
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+    
+    if (name.isEmpty || email.isEmpty || password.isEmpty) return;
+
+    setState(() => _isLoading = true);
+    
+    // Register the Family Head
+    final authService = context.read<AuthService>();
+    final result = await authService.register(
+      fullName: name,
+      email: email,
+      phone: phone,
+      password: password,
+      role: 'family_head',
+    );
+
+    if (result != 'success' && result != 'verify') {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result)), // Shows actual error message
+        );
+      }
+      return;
+    }
+
+    // Upload photo
+    final photoUrl = await ApiClient.uploadPhoto(_photoPath!);
+    if (photoUrl == null) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to upload photo')),
+        );
+      }
+      return;
+    }
+
+    // Update profile with photo
+    await ApiClient.patch('/users/profile', body: {'photo_url': photoUrl});
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+      openScreen(context, const FamilyDetailsScreen());
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('createFamilyAccount'),
     subtitle: context.l10n.tr('registerFamilyHead'),
     children: [
-      const _SaffronField(labelKey: 'familyHeadName'),
-      const _SaffronField(
+      _SaffronField(
+        controller: _nameController,
+        labelKey: 'familyHeadName',
+      ),
+      _SaffronField(
+        controller: _phoneController,
         labelKey: 'mobileNumber',
         keyboardType: TextInputType.phone,
       ),
-      const _SaffronField(
+      _SaffronField(
+        controller: _emailController,
         labelKey: 'email',
         keyboardType: TextInputType.emailAddress,
+        suffix: _isEmailVerified
+            ? const Icon(Icons.check_circle_rounded, color: AppColors.green)
+            : TextButton(
+                onPressed: _verifyEmail,
+                child: Text(context.l10n.tr('verify')),
+              ),
       ),
-      const _SaffronField(labelKey: 'createPassword', obscureText: true),
+      _SaffronField(
+        controller: _passwordController,
+        labelKey: 'createPassword',
+        obscureText: true
+      ),
+      const SizedBox(height: 16),
+      GestureDetector(
+        onTap: _takePhoto,
+        child: Container(
+          height: 150,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.blueSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.slate.withValues(alpha: 0.3)),
+            image: _photoPath != null
+                ? DecorationImage(
+                    image: FileImage(File(_photoPath!)),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: _photoPath == null
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.camera_alt_rounded, size: 40, color: AppColors.navy),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.l10n.tr('takeProfilePhoto'),
+                      style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.l10n.tr('photoRequired'),
+                      style: const TextStyle(color: AppColors.red, fontSize: 12),
+                    ),
+                  ],
+                )
+              : Align(
+                  alignment: Alignment.bottomRight,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: AppColors.green,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.check, color: Colors.white, size: 20),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+      const SizedBox(height: 24),
       PrimaryButton(
         label: 'continueLabel',
-        onPressed: () => openScreen(context, const FamilyDetailsScreen()),
+        onPressed: _isLoading ? null : _continue,
       ),
       SecondaryButton(
         label: 'backToFamilyLogin',
@@ -299,27 +517,71 @@ class FamilySignUpScreen extends StatelessWidget {
   );
 }
 
-class FamilyDetailsScreen extends StatelessWidget {
+class FamilyDetailsScreen extends StatefulWidget {
   const FamilyDetailsScreen({super.key});
+
+  @override
+  State<FamilyDetailsScreen> createState() => _FamilyDetailsScreenState();
+}
+
+class _FamilyDetailsScreenState extends State<FamilyDetailsScreen> {
+  final _groupNameController = TextEditingController();
+  final _totalMembersController = TextEditingController();
+  final _emergencyContactController = TextEditingController();
+  final _campAreaController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _groupNameController.dispose();
+    _totalMembersController.dispose();
+    _emergencyContactController.dispose();
+    _campAreaController.dispose();
+    super.dispose();
+  }
+
+  void _continue() async {
+    setState(() => _isLoading = true);
+    
+    final response = await ApiClient.patch('/families/profile', body: {
+      'family_name': _groupNameController.text.trim(),
+      'total_members': int.tryParse(_totalMembersController.text),
+      'emergency_contact': _emergencyContactController.text.trim(),
+      'current_camp_area': _campAreaController.text.trim(),
+    });
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        openScreen(context, const AddFamilyMembersScreen());
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to save family details')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('familyInformation'),
     subtitle: context.l10n.tr('familyInformationSubtitle'),
     children: [
-      const _SaffronField(labelKey: 'familyGroupName'),
-      const _SaffronField(
+      _SaffronField(controller: _groupNameController, labelKey: 'familyGroupName'),
+      _SaffronField(
+        controller: _totalMembersController,
         labelKey: 'totalMembers',
         keyboardType: TextInputType.number,
       ),
-      const _SaffronField(
+      _SaffronField(
+        controller: _emergencyContactController,
         labelKey: 'emergencyContact',
         keyboardType: TextInputType.phone,
       ),
-      const _SaffronField(labelKey: 'currentCampArea'),
+      _SaffronField(controller: _campAreaController, labelKey: 'currentCampArea'),
       PrimaryButton(
         label: 'continueLabel',
-        onPressed: () => openScreen(context, const AddFamilyMembersScreen()),
+        onPressed: _isLoading ? null : _continue,
       ),
       SecondaryButton(
         label: 'back',
@@ -336,41 +598,119 @@ class AddFamilyMembersScreen extends StatefulWidget {
   State<AddFamilyMembersScreen> createState() => _AddFamilyMembersScreenState();
 }
 
+class _MemberData {
+  _MemberData({required this.name, required this.photoPath});
+  String name;
+  String photoPath;
+}
+
 class _AddFamilyMembersScreenState extends State<AddFamilyMembersScreen> {
-  final List<String> members = [];
+  final List<_MemberData> members = [];
+  bool _isLoading = false;
+  final _picker = ImagePicker();
 
   Future<void> _openMemberDialog({int? index}) async {
-    final controller = TextEditingController(
-      text: index == null ? '' : members[index],
+    final nameController = TextEditingController(
+      text: index == null ? '' : members[index].name,
     );
-    final result = await showDialog<String>(
+    String? photoPath = index == null ? null : members[index].photoPath;
+    String? errorText;
+
+    final result = await showDialog<_MemberData>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          context.l10n.tr(
-            index == null ? 'addFamilyMember' : 'editFamilyMember',
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            context.l10n.tr(
+              index == null ? 'addFamilyMember' : 'editFamilyMember',
+            ),
           ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  decoration: InputDecoration(hintText: context.l10n.tr('memberName')),
+                ),
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: () async {
+                    final image = await _picker.pickImage(
+                      source: ImageSource.camera,
+                      imageQuality: 80,
+                      maxWidth: 800,
+                    );
+                    if (image != null) {
+                      setDialogState(() {
+                        photoPath = image.path;
+                        errorText = null;
+                      });
+                    }
+                  },
+                  child: Container(
+                    height: 120,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.blueSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: errorText != null ? AppColors.red : AppColors.slate.withValues(alpha: 0.3),
+                      ),
+                      image: photoPath != null
+                          ? DecorationImage(
+                              image: FileImage(File(photoPath!)),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
+                    child: photoPath == null
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.camera_alt_rounded, size: 32, color: AppColors.navy),
+                              const SizedBox(height: 4),
+                              Text(
+                                context.l10n.tr('takePhoto'),
+                                style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          )
+                        : null,
+                  ),
+                ),
+                if (errorText != null) ...[
+                  const SizedBox(height: 4),
+                  Text(errorText!, style: const TextStyle(color: AppColors.red, fontSize: 12)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.l10n.tr('cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                if (name.isEmpty) return;
+                if (photoPath == null) {
+                  setDialogState(() => errorText = context.l10n.tr('photoRequired'));
+                  return;
+                }
+                Navigator.pop(dialogContext, _MemberData(name: name, photoPath: photoPath!));
+              },
+              child: Text(context.l10n.tr(index == null ? 'add' : 'save')),
+            ),
+          ],
         ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: context.l10n.tr('memberName')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(context.l10n.tr('cancel')),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: Text(context.l10n.tr(index == null ? 'add' : 'save')),
-          ),
-        ],
       ),
     );
-    controller.dispose();
-    if (!mounted || result == null || result.isEmpty) return;
+    nameController.dispose();
+    if (!mounted || result == null) return;
     setState(
       () => index == null ? members.add(result) : members[index] = result,
     );
@@ -389,21 +729,74 @@ class _AddFamilyMembersScreenState extends State<AddFamilyMembersScreen> {
         )
       else
         for (var index = 0; index < members.length; index++) ...[
-          ActionTile(
-            icon: Icons.person_outline_rounded,
-            title: members[index],
-            trailing: TextButton(
-              onPressed: () => _openMemberDialog(index: index),
-              child: Text(context.l10n.tr('edit')),
+          Material(
+            color: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              side: const BorderSide(color: AppColors.border),
+              borderRadius: BorderRadius.circular(16),
             ),
-            onTap: () => _openMemberDialog(index: index),
+            child: InkWell(
+              onTap: () => _openMemberDialog(index: index),
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(
+                        File(members[index].photoPath),
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        members[index].name,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 14),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _openMemberDialog(index: index),
+                      child: Text(context.l10n.tr('edit')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 10),
         ],
       SecondaryButton(label: 'addAnotherMember', onPressed: _openMemberDialog),
       PrimaryButton(
         label: 'finishRegistration',
-        onPressed: () => openScreen(context, const FamilyRegisteredScreen()),
+        onPressed: _isLoading ? null : () async {
+          setState(() => _isLoading = true);
+          
+          List<Map<String, dynamic>> dtos = [];
+          for (var member in members) {
+            final photoUrl = await ApiClient.uploadPhoto(member.photoPath);
+            dtos.add({
+              'full_name': member.name,
+              'photo_url': photoUrl ?? '',
+            });
+          }
+
+          final response = await ApiClient.post('/family-members/batch', body: dtos);
+          
+          if (mounted) {
+            setState(() => _isLoading = false);
+            if (response.statusCode >= 200 && response.statusCode < 300) {
+              openScreen(context, const FamilyRegisteredScreen());
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Failed to save members')),
+              );
+            }
+          }
+        },
       ),
     ],
   );
@@ -445,6 +838,21 @@ class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isEmailVerified = false;
+  bool _isLoading = false;
+  String? _photoPath;
+  final _picker = ImagePicker();
+
+  Future<void> _takePhoto() async {
+    final image = await _picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 80,
+      maxWidth: 800,
+    );
+    if (image != null && mounted) {
+      setState(() => _photoPath = image.path);
+    }
+  }
 
   @override
   void dispose() {
@@ -455,7 +863,71 @@ class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
     super.dispose();
   }
 
+  Future<void> _verifyEmail() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) return;
+
+    final authService = context.read<AuthService>();
+    final success = await authService.requestOtp(email);
+    if (!success || !mounted) return;
+
+    final codeController = TextEditingController();
+    final verified = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.l10n.tr('verifyEmail')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.l10n.tr('otpSentMessage')),
+            const SizedBox(height: 16),
+            TextField(
+              controller: codeController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(hintText: context.l10n.tr('enterOtp')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(context.l10n.tr('cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final ok = await authService.verifyOtpOnly(email, codeController.text.trim());
+              if (mounted) Navigator.pop(ctx, ok);
+            },
+            child: Text(context.l10n.tr('verify')),
+          ),
+        ],
+      ),
+    );
+
+    if (verified == true && mounted) {
+      setState(() => _isEmailVerified = true);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Verification failed or cancelled')),
+      );
+    }
+  }
+
   void _register() async {
+    if (!_isEmailVerified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tr('pleaseVerifyEmailFirst'))),
+      );
+      return;
+    }
+    if (_photoPath == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tr('photoRequired'))),
+      );
+      return;
+    }
+
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
@@ -463,6 +935,8 @@ class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
     
     if (name.isEmpty || email.isEmpty || password.isEmpty) return;
     
+    setState(() => _isLoading = true);
+
     final authService = context.read<AuthService>();
     final result = await authService.register(
       fullName: name,
@@ -471,14 +945,35 @@ class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
       password: password,
       role: 'individual',
     );
-    if (result == 'success' && mounted) {
+
+    if (result != 'success' && result != 'verify') {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result)),
+        );
+      }
+      return;
+    }
+
+    // Upload photo
+    final photoUrl = await ApiClient.uploadPhoto(_photoPath!);
+    if (photoUrl == null) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to upload photo')),
+        );
+      }
+      return;
+    }
+
+    // Update profile with photo
+    await ApiClient.patch('/users/profile', body: {'photo_url': photoUrl});
+
+    if (mounted) {
+      setState(() => _isLoading = false);
       openScreen(context, const IndividualPersonalDetailsScreen());
-    } else if (result == 'verify' && mounted) {
-      openScreen(context, OtpVerificationScreen(email: email, nextScreen: const IndividualPersonalDetailsScreen()));
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Registration failed')),
-      );
     }
   }
 
@@ -500,15 +995,72 @@ class _IndividualSignUpScreenState extends State<IndividualSignUpScreen> {
         controller: _emailController,
         labelKey: 'email',
         keyboardType: TextInputType.emailAddress,
+        suffix: _isEmailVerified
+            ? const Icon(Icons.check_circle_rounded, color: AppColors.green)
+            : TextButton(
+                onPressed: _verifyEmail,
+                child: Text(context.l10n.tr('verify')),
+              ),
       ),
       _SaffronField(
         controller: _passwordController,
         labelKey: 'createPassword', 
         obscureText: true
       ),
+      const SizedBox(height: 16),
+      GestureDetector(
+        onTap: _takePhoto,
+        child: Container(
+          height: 150,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AppColors.blueSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.slate.withValues(alpha: 0.3)),
+            image: _photoPath != null
+                ? DecorationImage(
+                    image: FileImage(File(_photoPath!)),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: _photoPath == null
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.camera_alt_rounded, size: 40, color: AppColors.navy),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.l10n.tr('takeProfilePhoto'),
+                      style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.l10n.tr('photoRequired'),
+                      style: const TextStyle(color: AppColors.red, fontSize: 12),
+                    ),
+                  ],
+                )
+              : Align(
+                  alignment: Alignment.bottomRight,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: AppColors.green,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.check, color: Colors.white, size: 20),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+      const SizedBox(height: 24),
       PrimaryButton(
         label: 'continueLabel',
-        onPressed: context.watch<AuthService>().isLoading ? null : _register,
+        onPressed: _isLoading ? null : _register,
       ),
       SecondaryButton(
         label: 'backToLogin',
@@ -528,15 +1080,49 @@ class IndividualPersonalDetailsScreen extends StatefulWidget {
 
 class _IndividualPersonalDetailsScreenState
     extends State<IndividualPersonalDetailsScreen> {
+  final _ageController = TextEditingController();
+  final _cityStateController = TextEditingController();
+  final _emergencyContactController = TextEditingController();
   String? gender;
-  bool photoSelected = false;
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _ageController.dispose();
+    _cityStateController.dispose();
+    _emergencyContactController.dispose();
+    super.dispose();
+  }
+
+  void _complete() async {
+    setState(() => _isLoading = true);
+
+    // Update profile (photo was already updated on previous screen)
+    final response = await ApiClient.patch('/users/profile', body: {
+      'age': int.tryParse(_ageController.text),
+      'gender': gender,
+      'city_state': _cityStateController.text,
+      'emergency_contact': _emergencyContactController.text,
+    });
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        openScreen(context, const IndividualAccountCreatedScreen());
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to save details')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _SaffronPage(
     title: context.l10n.tr('personalDetails'),
     subtitle: context.l10n.tr('personalDetailsSubtitle'),
     children: [
-      const _SaffronField(labelKey: 'age', keyboardType: TextInputType.number),
+      _SaffronField(controller: _ageController, labelKey: 'age', keyboardType: TextInputType.number),
       DropdownButtonFormField<String>(
         initialValue: gender,
         decoration: InputDecoration(labelText: context.l10n.tr('gender')),
@@ -550,23 +1136,15 @@ class _IndividualPersonalDetailsScreenState
             .toList(),
         onChanged: (value) => setState(() => gender = value),
       ),
-      const _SaffronField(labelKey: 'cityState'),
-      const _SaffronField(
+      _SaffronField(controller: _cityStateController, labelKey: 'cityState'),
+      _SaffronField(
+        controller: _emergencyContactController,
         labelKey: 'emergencyContact',
         keyboardType: TextInputType.phone,
       ),
-      ActionTile(
-        icon: photoSelected
-            ? Icons.check_circle_rounded
-            : Icons.add_a_photo_outlined,
-        title: photoSelected ? 'photoSelected' : 'uploadProfilePhoto',
-        subtitle: 'photoOptional',
-        onTap: () => setState(() => photoSelected = true),
-      ),
       PrimaryButton(
         label: 'completeRegistration',
-        onPressed: () =>
-            openScreen(context, const IndividualAccountCreatedScreen()),
+        onPressed: _isLoading ? null : _complete,
       ),
     ],
   );
@@ -635,18 +1213,23 @@ class _SaffronField extends StatelessWidget {
     this.controller,
     this.keyboardType,
     this.obscureText = false,
+    this.suffix,
   });
   final String labelKey;
   final TextEditingController? controller;
   final TextInputType? keyboardType;
   final bool obscureText;
+  final Widget? suffix;
 
   @override
   Widget build(BuildContext context) => TextFormField(
     controller: controller,
     keyboardType: keyboardType,
     obscureText: obscureText,
-    decoration: InputDecoration(labelText: context.l10n.tr(labelKey)),
+    decoration: InputDecoration(
+      labelText: context.l10n.tr(labelKey),
+      suffixIcon: suffix,
+    ),
   );
 }
 

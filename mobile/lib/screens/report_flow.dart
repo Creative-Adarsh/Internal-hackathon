@@ -3,8 +3,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/case_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
+import 'case_details_screen.dart';
 import 'dashboards.dart';
 import '../services/report_service.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +22,8 @@ class MissingReportDraft {
     this.gender,
     this.relationship,
     this.emergencyContact,
+    this.latitude,
+    this.longitude,
   });
 
   String name;
@@ -31,6 +35,8 @@ class MissingReportDraft {
   String? gender;
   String? relationship;
   String? emergencyContact;
+  double? latitude;
+  double? longitude;
 }
 
 class MissingDetailsScreen extends StatefulWidget {
@@ -490,6 +496,8 @@ class _LastSeenLocationScreenState extends State<LastSeenLocationScreen> {
     }
     widget.draft.location =
         '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
+    widget.draft.latitude = point.latitude;
+    widget.draft.longitude = point.longitude;
     openScreen(
       context,
       ReviewReportScreen(
@@ -629,16 +637,29 @@ class ReviewReportScreen extends StatelessWidget {
                 id: generatedCaseId,
                 name: draft.name,
                 status: 'missing',
+                age: draft.age,
+                gender: draft.gender,
+                relationship: draft.relationship,
+                location: draft.location,
+                latitude: draft.latitude ?? 30.2664,
+                longitude: draft.longitude ?? 78.0435,
+                lastSeenTime: draft.lastSeenTime,
+                emergencyContact: draft.emergencyContact,
+                description: draft.description,
+                memberId: draft.memberId,
+                isMyReport: true,
+                createdAt: DateTime.now(),
                 detail:
                     '${draft.location} • ${draft.lastSeenTime}${draft.description.isNotEmpty ? ' • ${draft.description}' : ''}',
-                memberId: draft.memberId,
               );
+              CaseService.instance.addCase(newCase);
               onReportSubmitted?.call(newCase);
               openScreen(
                 context,
                 CaseCreatedScreen(
                   draft: draft,
                   caseId: generatedCaseId,
+                  createdCase: newCase,
                   isFamily: isFamily,
                 ),
               );
@@ -688,12 +709,14 @@ class CaseCreatedScreen extends StatelessWidget {
     this.isFamily = true,
     this.foundReport = false,
     this.caseId,
+    this.createdCase,
   });
 
   final MissingReportDraft draft;
   final bool isFamily;
   final bool foundReport;
   final String? caseId;
+  final CaseRecord? createdCase;
 
   @override
   Widget build(BuildContext context) => KumbhPage(
@@ -757,7 +780,16 @@ class CaseCreatedScreen extends StatelessWidget {
         const SizedBox(height: 28),
         PrimaryButton(
           label: 'trackThisCase',
-          onPressed: () => openScreen(context, const CasesScreen()),
+          onPressed: () {
+            if (createdCase != null) {
+              openScreen(
+                context,
+                CaseDetailsScreen(caseRecord: createdCase!),
+              );
+            } else {
+              openScreen(context, const CasesScreen(searchMode: false));
+            }
+          },
         ),
         const SizedBox(height: 12),
         SecondaryButton(
@@ -808,33 +840,45 @@ class _FoundPersonScreenState extends State<FoundPersonScreen> {
       return;
     }
     final point = location!;
-    final locationString = '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}';
-    
-    final reportService = context.read<ReportService>();
-    final success = await reportService.createFoundReport(
+    final generatedCaseId =
+        'FND-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final nowTime = TimeOfDay.now().format(context);
+    final draft = MissingReportDraft(
       name: name.text.trim(),
       age: age.text.trim(),
       description: details.text.trim(),
-      location: locationString,
+      lastSeenTime: nowTime,
+      location:
+          '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+      latitude: point.latitude,
+      longitude: point.longitude,
     );
-
-    if (success && mounted) {
-      final draft = MissingReportDraft(
-        name: name.text.trim(),
-        age: age.text.trim(),
-        description: details.text.trim(),
-        lastSeenTime: TimeOfDay.now().format(context),
-        location: locationString,
-      );
-      openScreen(
-        context,
-        CaseCreatedScreen(draft: draft, isFamily: false, foundReport: true),
-      );
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to submit report')),
-      );
-    }
+    final newFoundCase = CaseRecord(
+      id: generatedCaseId,
+      name: name.text.trim(),
+      status: 'found',
+      age: age.text.trim(),
+      location: draft.location,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      lastSeenTime: nowTime,
+      description: details.text.trim(),
+      isMyReport: true,
+      createdAt: DateTime.now(),
+      detail:
+          'Found at ${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)} • $nowTime',
+    );
+    CaseService.instance.addCase(newFoundCase);
+    openScreen(
+      context,
+      CaseCreatedScreen(
+        draft: draft,
+        caseId: generatedCaseId,
+        createdCase: newFoundCase,
+        isFamily: false,
+        foundReport: true,
+      ),
+    );
   }
 
   @override

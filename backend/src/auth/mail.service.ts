@@ -49,7 +49,13 @@ export class MailService {
       return;
     }
 
-    await this.transporter.sendMail({ from, to, subject, text, html });
-    this.logger.log(`OTP email sent to ${to}`);
+    try {
+      await this.transporter.sendMail({ from, to, subject, text, html });
+      this.logger.log(`OTP email sent to ${to}`);
+    } catch (err) {
+      this.logger.error(`Failed to send OTP email to ${to}: ${err.message ?? err}`);
+      // Still log the code so the dev can test manually
+      this.logger.log(`[FALLBACK] to=${to} code=${code}`);
+    }
   }
 }

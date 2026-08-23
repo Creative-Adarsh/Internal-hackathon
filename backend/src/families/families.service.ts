@@ -34,6 +34,17 @@ export class FamiliesService {
     return this.prisma.families.update({ where: { id }, data: dto as any });
   }
 
+  async updateProfile(userId: string, dto: UpdateFamilyDto) {
+    const family = await this.prisma.families.findFirst({
+      where: { head_user_id: userId },
+    });
+    if (!family) throw new NotFoundException('Family not found');
+    return this.prisma.families.update({
+      where: { id: family.id },
+      data: dto as any,
+    });
+  }
+
   remove(id: string) {
     return this.prisma.families.delete({ where: { id } });
   }

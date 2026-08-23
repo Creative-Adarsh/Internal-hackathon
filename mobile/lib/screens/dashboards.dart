@@ -13,11 +13,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/case_service.dart';
 import '../services/location_service.dart';
 import '../services/profile_services.dart';
 import '../services/report_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
+import 'case_details_screen.dart';
 import 'onboarding.dart';
 import 'profile_flow.dart';
 import 'report_flow.dart';
@@ -40,15 +42,14 @@ class FamilyDashboard extends StatefulWidget {
 class _FamilyDashboardState extends State<FamilyDashboard> {
   int index = 0;
   late List<FamilyMember> _members = [...widget.members];
-  late final List<CaseRecord> _cases = [...widget.cases];
 
   void _handleMemberAdded(FamilyMember member) {
     setState(() => _members.add(member));
   }
 
   void _handleReportSubmitted(CaseRecord newCase) {
+    CaseService.instance.addCase(newCase);
     setState(() {
-      _cases.insert(0, newCase);
       if (newCase.memberId != null) {
         _members = _members.map((m) {
           if (m.id == newCase.memberId || m.name == newCase.name) {
@@ -62,22 +63,28 @@ class _FamilyDashboardState extends State<FamilyDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _FamilyHome(
-        members: _members,
-        onMemberAdded: _handleMemberAdded,
-        onReportSubmitted: _handleReportSubmitted,
-      ),
-      CasesContent(title: 'myFamilyCases', records: _cases),
-      const MapContent(title: 'familyMap'),
-      const ProfileContent(roleKey: 'familyAccount'),
-    ];
-    return KumbhPage(
-      bottomNavigationBar: DashboardBottomNav(
-        index: index,
-        onSelected: (value) => setState(() => index = value),
-      ),
-      child: pages[index],
+    return ListenableBuilder(
+      listenable: CaseService.instance.casesNotifier,
+      builder: (context, _) {
+        final familyCases = CaseService.instance.myReports;
+        final pages = [
+          _FamilyHome(
+            members: _members,
+            onMemberAdded: _handleMemberAdded,
+            onReportSubmitted: _handleReportSubmitted,
+          ),
+          CasesContent(title: 'myFamilyCases', records: familyCases),
+          const MapContent(title: 'familyMap'),
+          const ProfileContent(roleKey: 'familyAccount'),
+        ];
+        return KumbhPage(
+          bottomNavigationBar: DashboardBottomNav(
+            index: index,
+            onSelected: (value) => setState(() => index = value),
+          ),
+          child: pages[index],
+        );
+      },
     );
   }
 }
@@ -349,20 +356,24 @@ class _IndividualDashboardState extends State<IndividualDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const _IndividualHome(),
-      _isLoading 
-          ? const Center(child: CircularProgressIndicator()) 
-          : CasesContent(title: 'myReports', records: _fetchedCases),
-      const MapContent(title: 'nearbyHelpCentres'),
-      const ProfileContent(roleKey: 'individualProfile'),
-    ];
-    return KumbhPage(
-      bottomNavigationBar: DashboardBottomNav(
-        index: index,
-        onSelected: (value) => setState(() => index = value),
-      ),
-      child: pages[index],
+    return ListenableBuilder(
+      listenable: CaseService.instance.casesNotifier,
+      builder: (context, _) {
+        final myCases = CaseService.instance.myReports;
+        final pages = [
+          const _IndividualHome(),
+          CasesContent(title: 'myReports', records: myCases),
+          const MapContent(title: 'nearbyHelpCentres'),
+          const ProfileContent(roleKey: 'individualProfile'),
+        ];
+        return KumbhPage(
+          bottomNavigationBar: DashboardBottomNav(
+            index: index,
+            onSelected: (value) => setState(() => index = value),
+          ),
+          child: pages[index],
+        );
+      },
     );
   }
 }
@@ -421,7 +432,7 @@ class _IndividualHome extends StatelessWidget {
           icon: Icons.assignment_outlined,
           title: 'myReports',
           subtitle: 'reviewSubmittedCases',
-          onTap: () => openScreen(context, const CasesScreen()),
+          onTap: () => openScreen(context, const CasesScreen(searchMode: false)),
         ),
         const SizedBox(height: 10),
         ActionTile(
@@ -499,18 +510,24 @@ class _StaffDashboardState extends State<StaffDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      _isLoading ? const Center(child: CircularProgressIndicator()) : _StaffHome(records: _allCases),
-      _isLoading ? const Center(child: CircularProgressIndicator()) : _StaffHome(records: _allCases),
-      MapContent(title: 'caseMap', points: widget.mapPoints),
-      const ProfileContent(roleKey: 'departmentAccount'),
-    ];
-    return KumbhPage(
-      bottomNavigationBar: DashboardBottomNav(
-        index: index,
-        onSelected: (value) => setState(() => index = value),
-      ),
-      child: pages[index],
+    return ListenableBuilder(
+      listenable: CaseService.instance.casesNotifier,
+      builder: (context, _) {
+        final allCases = CaseService.instance.allCases;
+        final pages = [
+          _StaffHome(records: allCases),
+          _StaffHome(records: allCases),
+          MapContent(title: 'caseMap', points: widget.mapPoints),
+          const ProfileContent(roleKey: 'departmentAccount'),
+        ];
+        return KumbhPage(
+          bottomNavigationBar: DashboardBottomNav(
+            index: index,
+            onSelected: (value) => setState(() => index = value),
+          ),
+          child: pages[index],
+        );
+      },
     );
   }
 }
@@ -546,10 +563,22 @@ class _StaffHome extends StatelessWidget {
               child: _StatCard(value: records.length, label: 'totalCases'),
             ),
             const SizedBox(width: 10),
-            const Expanded(child: _StatCard(value: 0, label: 'activeCases')),
+            Expanded(
+              child: _StatCard(
+                value: records
+                    .where((c) => c.status.toLowerCase() == 'missing')
+                    .length,
+                label: 'activeCases',
+              ),
+            ),
             const SizedBox(width: 10),
-            const Expanded(
-              child: _StatCard(value: 0, label: 'matchesToReview'),
+            Expanded(
+              child: _StatCard(
+                value: records
+                    .where((c) => c.status.toLowerCase() == 'found')
+                    .length,
+                label: 'matchesToReview',
+              ),
             ),
           ],
         ),
@@ -569,7 +598,10 @@ class _StaffHome extends StatelessWidget {
               title: record.name,
               subtitle: record.detail,
               trailing: StatusPill(record.status),
-              onTap: () {},
+              onTap: () => openScreen(
+                context,
+                CaseDetailsScreen(caseRecord: record),
+              ),
             ),
             const SizedBox(height: 10),
           ],
@@ -609,42 +641,89 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class CasesScreen extends StatelessWidget {
+class CasesScreen extends StatefulWidget {
   const CasesScreen({
     super.key,
     this.searchMode = false,
-    this.records = const [],
+    this.records,
   });
   final bool searchMode;
-  final List<CaseRecord> records;
+  final List<CaseRecord>? records;
+
+  @override
+  State<CasesScreen> createState() => _CasesScreenState();
+}
+
+class _CasesScreenState extends State<CasesScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return KumbhPage(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          BackHeader(
-            title: searchMode ? 'searchCases' : 'myReports',
-            subtitle: searchMode ? 'searchCasesSubtitle' : 'reportsSubtitle',
-          ),
-          const SizedBox(height: 24),
-          if (searchMode) ...[
-            TextField(
-              decoration: InputDecoration(
-                hintText: context.l10n.tr('caseSearchHint'),
-                prefixIcon: const Icon(Icons.search_rounded),
+    return ListenableBuilder(
+      listenable: CaseService.instance.casesNotifier,
+      builder: (context, _) {
+        final sourceCases = widget.records ??
+            (widget.searchMode
+                ? CaseService.instance.allCases
+                : CaseService.instance.myReports);
+
+        final filtered = _query.isEmpty
+            ? sourceCases
+            : sourceCases.where((c) {
+                final q = _query.toLowerCase();
+                return c.name.toLowerCase().contains(q) ||
+                    c.id.toLowerCase().contains(q) ||
+                    c.detail.toLowerCase().contains(q) ||
+                    c.status.toLowerCase().contains(q) ||
+                    (c.location?.toLowerCase().contains(q) ?? false);
+              }).toList();
+
+        return KumbhPage(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              BackHeader(
+                title: widget.searchMode ? 'searchCases' : 'myReports',
+                subtitle:
+                    widget.searchMode ? 'searchCasesSubtitle' : 'reportsSubtitle',
               ),
-            ),
-            const SizedBox(height: 18),
-          ],
-          CasesContent(
-            title: searchMode ? 'searchResults' : 'recentCases',
-            showHeader: false,
-            records: records,
+              const SizedBox(height: 24),
+              if (widget.searchMode) ...[
+                TextField(
+                  controller: _searchController,
+                  onChanged: (val) => setState(() => _query = val.trim()),
+                  decoration: InputDecoration(
+                    hintText: context.l10n.tr('searchCasesHint'),
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ],
+              CasesContent(
+                title: widget.searchMode ? 'searchResults' : 'recentCases',
+                showHeader: false,
+                records: filtered,
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -688,31 +767,77 @@ class CasesContent extends StatelessWidget {
           )
         else
           for (final record in records) ...[
-            SurfaceCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          record.name,
-                          style: Theme.of(context).textTheme.titleLarge,
+            InkWell(
+              onTap: () => openScreen(
+                context,
+                CaseDetailsScreen(caseRecord: record),
+              ),
+              borderRadius: BorderRadius.circular(16),
+              child: SurfaceCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                record.name,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                record.id,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: AppColors.slate,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
+                        StatusPill(record.status),
+                      ],
+                    ),
+                    if (record.detail.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        record.detail,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      StatusPill(record.status),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(record.id, style: Theme.of(context).textTheme.bodySmall),
-                  if (record.detail.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      record.detail,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.touch_app_outlined,
+                          size: 14,
+                          color: AppColors.orange,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          context.l10n.tr('caseDetails'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.orange,
+                          ),
+                        ),
+                        const Spacer(),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.slate,
+                          size: 20,
+                        ),
+                      ],
                     ),
                   ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -1553,9 +1678,49 @@ class _ProfileContentState extends State<ProfileContent> {
                           Text(
                             'ID: ${context.watch<AuthService>().currentUserUniqueCode}',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.orange,
-                            ),
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.orange,
+                                ),
+                          ),
+                        ],
+                        if (context.watch<AuthService>().currentUserEmail != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.email_outlined, size: 14, color: AppColors.slate),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.watch<AuthService>().currentUserEmail!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.verified_rounded, size: 14, color: AppColors.green),
+                            ],
+                          ),
+                        ],
+                        if (context.watch<AuthService>().currentUserPhone != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.phone_outlined, size: 14, color: AppColors.slate),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.watch<AuthService>().currentUserPhone!,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.redSoft,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  context.l10n.tr('notVerified'),
+                                  style: const TextStyle(fontSize: 10, color: AppColors.red, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ],
