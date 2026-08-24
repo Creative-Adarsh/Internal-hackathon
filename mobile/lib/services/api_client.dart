@@ -12,8 +12,10 @@ class ApiClient {
     if (kIsWeb) return 'http://localhost:3000';
     try {
       if (Platform.isAndroid || Platform.isIOS) {
-        // Updated to use your computer's local IP so it works on a physical phone!
-        return 'http://10.28.22.80:3000';
+        // USB-connected phone: `adb reverse tcp:3000 tcp:3000` tunnels the
+        // device's localhost:3000 to the PC's backend over the cable, so this
+        // works regardless of Wi-Fi/LAN IP/firewall.
+        return 'http://localhost:3000';
       }
     } catch (_) {}
     return 'http://localhost:3000';

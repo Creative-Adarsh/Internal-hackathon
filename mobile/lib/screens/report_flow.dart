@@ -675,17 +675,6 @@ class ReviewReportScreen extends StatelessWidget {
         ],
       ),
     );
-
-    if (success && mounted) {
-      openScreen(
-        context,
-        CaseCreatedScreen(draft: widget.draft, isFamily: widget.isFamily),
-      );
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.tr('reportSubmissionFailed'))),
-      );
-    }
   }
 }
 
