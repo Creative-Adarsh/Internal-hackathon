@@ -16,9 +16,9 @@ export class MissingReportsService {
     );
   }
 
-  create(dto: CreateMissingReportDto, userId?: string) {
+  async create(dto: CreateMissingReportDto, userId?: string) {
     const { last_seen_time, ...rest } = dto;
-    return this.prisma.missing_reports.create({
+    const report = await this.prisma.missing_reports.create({
       data: {
         ...rest,
         case_code: this.code(),
@@ -26,6 +26,27 @@ export class MissingReportsService {
         last_seen_time: last_seen_time ? new Date(last_seen_time) : undefined,
       } as any,
     });
+
+    try {
+      const departmentUsers = await this.prisma.users.findMany({
+        where: { role: { in: ['lost_found', 'admin'] } },
+      });
+
+      if (departmentUsers.length > 0) {
+        await this.prisma.notifications.createMany({
+          data: departmentUsers.map((u) => ({
+            user_id: u.id,
+            title: 'New Missing Person Alert',
+            body: `A new missing report was filed for ${report.person_name} (${report.case_code}).`,
+            type: 'new_missing_report',
+          })),
+        });
+      }
+    } catch (e) {
+      // Ignore notification errors to not break report creation
+    }
+
+    return report;
   }
 
   findAll() {

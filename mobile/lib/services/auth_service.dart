@@ -12,6 +12,12 @@ class AuthService extends ChangeNotifier {
   String? _currentUserUniqueCode;
   String? get currentUserUniqueCode => _currentUserUniqueCode;
 
+  String? _currentUserEmail;
+  String? get currentUserEmail => _currentUserEmail;
+
+  String? _currentUserPhone;
+  String? get currentUserPhone => _currentUserPhone;
+
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();
@@ -27,6 +33,8 @@ class AuthService extends ChangeNotifier {
         final data = jsonDecode(response.body);
         _currentUserRole = data['role'];
         _currentUserUniqueCode = data['unique_code'];
+        _currentUserEmail = data['email'];
+        _currentUserPhone = data['phone'];
         notifyListeners();
         return true;
       } else {
@@ -55,14 +63,17 @@ class AuthService extends ChangeNotifier {
         await ApiClient.setToken(data['access_token']);
         _currentUserRole = data['user']['role'];
         _currentUserUniqueCode = data['user']['unique_code'];
+        _currentUserEmail = data['user']['email'];
+        _currentUserPhone = data['user']['phone'];
         notifyListeners();
         return 'success';
       } else {
-        return 'error';
+        final body = jsonDecode(response.body);
+        return body['message']?.toString() ?? 'error';
       }
     } catch (e) {
       debugPrint('Login error: $e');
-      return 'error';
+      return e.toString();
     } finally {
       _setLoading(false);
     }
@@ -93,14 +104,19 @@ class AuthService extends ChangeNotifier {
         await ApiClient.setToken(data['access_token']);
         _currentUserRole = data['user']['role'];
         _currentUserUniqueCode = data['user']['unique_code'];
+        _currentUserEmail = data['user']['email'];
+        _currentUserPhone = data['user']['phone'];
         notifyListeners();
         return 'success';
       } else {
-        return 'error';
+        final body = jsonDecode(response.body);
+        return body['message'] is List 
+            ? (body['message'] as List).first.toString() 
+            : (body['message']?.toString() ?? 'error');
       }
     } catch (e) {
       debugPrint('Register error: $e');
-      return 'error';
+      return e.toString();
     } finally {
       _setLoading(false);
     }
@@ -119,6 +135,8 @@ class AuthService extends ChangeNotifier {
         await ApiClient.setToken(data['access_token']);
         _currentUserRole = data['user']['role'];
         _currentUserUniqueCode = data['user']['unique_code'];
+        _currentUserEmail = data['user']['email'];
+        _currentUserPhone = data['user']['phone'];
         notifyListeners();
         return true;
       } else {
@@ -132,10 +150,49 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  Future<bool> requestOtp(String email) async {
+    _setLoading(true);
+    try {
+      final response = await ApiClient.post('/auth/request-otp', body: {
+        'email': email,
+      });
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      debugPrint('Request OTP error: $e');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> verifyOtpOnly(String email, String code) async {
+    _setLoading(true);
+    try {
+      final response = await ApiClient.post('/auth/verify-otp', body: {
+        'email': email,
+        'code': code,
+        'verify_only': true,
+      });
+      
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data['verified'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('Verify OTP Only error: $e');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<void> logout() async {
     await ApiClient.clearToken();
     _currentUserRole = null;
     _currentUserUniqueCode = null;
+    _currentUserEmail = null;
+    _currentUserPhone = null;
     notifyListeners();
   }
 }
