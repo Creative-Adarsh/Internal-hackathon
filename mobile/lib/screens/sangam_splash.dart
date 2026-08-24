@@ -86,6 +86,7 @@ class _SangamSplashScreenState extends State<SangamSplashScreen>
     if (status != AnimationStatus.completed || !mounted) return;
     
     final isLoggedIn = await _authCheckFuture;
+    if (!mounted) return;
     final authService = context.read<AuthService>();
     Widget targetScreen = widget.nextScreen;
     
