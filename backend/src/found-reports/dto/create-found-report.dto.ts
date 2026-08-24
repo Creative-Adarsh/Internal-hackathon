@@ -21,7 +21,6 @@ export class CreateFoundReportDto {
   @IsOptional() @IsString() found_time?: string;
   @IsOptional() @IsString() remarks?: string;
   @IsOptional() @IsUUID() centre_id?: string;
-  @IsOptional()
   @IsIn([
     'found',
     'match_searching',
@@ -31,4 +30,6 @@ export class CreateFoundReportDto {
     'closed',
   ])
   status?: string;
+  @IsOptional() @IsUUID() matched_missing_report_id?: string;
+  @IsOptional() @IsNumber() similarity_score?: number;
 }

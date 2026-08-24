@@ -26,6 +26,11 @@ export class UsersController {
     return this.service.findOne(userId);
   }
 
+  @Patch('profile')
+  updateProfile(@CurrentUser('userId') userId: string, @Body() dto: UpdateUserDto) {
+    return this.service.update(userId, dto);
+  }
+
   @Post()
   @Roles('admin')
   create(@Body() dto: CreateUserDto) {

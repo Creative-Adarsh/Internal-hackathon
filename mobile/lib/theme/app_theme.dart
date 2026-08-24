@@ -4,6 +4,7 @@ abstract final class AppColors {
   static const background = Color(0xFFFFF9F2);
   static const surface = Color(0xFFFFFFFF);
   static const ink = Color(0xFF182033);
+  static const inkMuted = Color(0xFF4A5568);
   static const navy = Color(0xFF233876);
   static const muted = Color(0xFF657084);
   static const orange = Color(0xFFE86F2D);
@@ -13,6 +14,8 @@ abstract final class AppColors {
   static const greenSoft = Color(0xFFE8F6EF);
   static const red = Color(0xFFD74747);
   static const redSoft = Color(0xFFFFECEC);
+  static const blue = Color(0xFF233876);
+  static const slate = Color(0xFF657084);
   static const border = Color(0xFFE8E4DE);
   static const map = Color(0xFFEAF1E7);
 }
@@ -91,10 +94,10 @@ abstract final class AppTheme {
           borderSide: const BorderSide(color: AppColors.orange, width: 1.5),
         ),
       ),
-      navigationBarTheme: const NavigationBarThemeData(
+      navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.orangeSoft,
-        labelTextStyle: WidgetStatePropertyAll(
+        indicatorColor: AppColors.orange.withOpacity(0.22),
+        labelTextStyle: const WidgetStatePropertyAll(
           TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
         ),
       ),

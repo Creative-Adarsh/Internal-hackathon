@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
+<<<<<<< HEAD
+  <component name="ProjectRootManager" version="2" languageLevel="JDK_25" default="true" project-jdk-name="25" project-jdk-type="JavaSDK">
+=======
   <component name="ProjectRootManager" version="2">
+>>>>>>> 18a6e6c2a6eb6433150f8d5005ab7ce8154f276c
     <output url="file://$PROJECT_DIR$/out" />
   </component>
 </project>

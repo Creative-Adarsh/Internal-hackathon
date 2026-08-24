@@ -25,9 +25,19 @@ export class FamiliesController {
     return this.service.create(dto, userId);
   }
 
+  @Get('my-family')
+  getMyFamily(@CurrentUser('userId') userId: string) {
+    return this.service.getMyFamily(userId);
+  }
+
   @Get()
   findAll(@Query('mine') mine: string, @CurrentUser('userId') userId: string) {
     return this.service.findAll(mine === 'true' ? userId : undefined);
+  }
+
+  @Patch('profile')
+  updateProfile(@CurrentUser('userId') userId: string, @Body() dto: UpdateFamilyDto) {
+    return this.service.updateProfile(userId, dto);
   }
 
   @Get(':id')

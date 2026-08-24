@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'screens/onboarding.dart';
-import 'screens/sangam_splash.dart';
 import 'services/auth_service.dart';
 import 'services/report_service.dart';
 
@@ -14,7 +13,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => AuthService()),
         ChangeNotifierProvider(create: (_) => ReportService()),
       ],
-      child: const KumbhConnectApp(home: SangamSplashScreen(nextScreen: SplashScreen())),
+      child: const KumbhConnectApp(home: SplashScreen()),
     ),
   );
 }
