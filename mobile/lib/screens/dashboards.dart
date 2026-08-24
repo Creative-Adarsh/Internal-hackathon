@@ -43,6 +43,40 @@ class _FamilyDashboardState extends State<FamilyDashboard> {
   int index = 0;
   late List<FamilyMember> _members = [...widget.members];
 
+  @override
+  void initState() {
+    super.initState();
+    CaseService.instance.syncFromBackend();
+    _loadMembersFromDB();
+  }
+
+  Future<void> _loadMembersFromDB() async {
+    try {
+      final res = await ApiClient.get('/families/my-family');
+      if (res.statusCode == 200 && res.body.isNotEmpty) {
+        final data = jsonDecode(res.body);
+        if (data != null && data['family_members'] != null) {
+          final List<dynamic> membersJson = data['family_members'];
+          final dbMembers = membersJson.map((m) => FamilyMember(
+            id: m['id']?.toString(),
+            name: m['full_name']?.toString() ?? '',
+            age: m['age'] as int?,
+            gender: m['gender']?.toString(),
+            relationship: m['relationship']?.toString(),
+            phone: m['phone']?.toString(),
+            photoUrl: m['photo_url']?.toString(),
+            detail: m['member_code']?.toString(),
+          )).toList();
+          if (mounted) {
+            setState(() => _members = dbMembers);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading family members: $e');
+    }
+  }
+
   void _handleMemberAdded(FamilyMember member) {
     setState(() => _members.add(member));
   }
@@ -224,11 +258,16 @@ class _FamilyHome extends StatelessWidget {
                     backgroundColor: member.isMissing
                         ? AppColors.redSoft
                         : AppColors.blueSoft,
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: member.isMissing ? AppColors.red : AppColors.navy,
-                      size: 20,
-                    ),
+                    backgroundImage: member.photoUrl != null && member.photoUrl!.isNotEmpty
+                        ? NetworkImage(ApiClient.resolveUrl(member.photoUrl))
+                        : null,
+                    child: (member.photoUrl == null || member.photoUrl!.isEmpty)
+                        ? Icon(
+                            Icons.person_rounded,
+                            color: member.isMissing ? AppColors.red : AppColors.navy,
+                            size: 20,
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2314,75 +2353,183 @@ class _MembersScreenState extends State<MembersScreen> {
     final controller = TextEditingController();
     final ageController = TextEditingController();
     final relationshipController = TextEditingController();
+    String? photoPath;
+    String? errorText;
+    final picker = ImagePicker();
 
     final result = await showDialog<FamilyMember>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.l10n.tr('addFamilyMember')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: context.l10n.tr('memberName'),
-                  hintText: context.l10n.tr('missingNameHint'),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.l10n.tr('addFamilyMember')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.tr('memberName'),
+                    hintText: context.l10n.tr('missingNameHint'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ageController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: context.l10n.tr('age'),
-                  hintText: context.l10n.tr('approximateAge'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ageController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.tr('age'),
+                    hintText: context.l10n.tr('approximateAge'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: relationshipController,
-                decoration: InputDecoration(
-                  labelText: context.l10n.tr('personalDetails'),
-                  hintText: 'e.g. Son, Daughter, Mother, Father',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: relationshipController,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.tr('personalDetails'),
+                    hintText: 'e.g. Son, Daughter, Mother, Father',
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: () async {
+                    final image = await picker.pickImage(
+                      source: ImageSource.camera,
+                      imageQuality: 80,
+                      maxWidth: 800,
+                    );
+                    if (image != null) {
+                      setDialogState(() {
+                        photoPath = image.path;
+                        errorText = null;
+                      });
+                    }
+                  },
+                  child: Container(
+                    height: 120,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.blueSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: errorText != null ? AppColors.red : AppColors.slate.withValues(alpha: 0.3),
+                      ),
+                      image: photoPath != null
+                          ? DecorationImage(
+                              image: FileImage(File(photoPath!)),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
+                    child: photoPath == null
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.camera_alt_rounded, size: 32, color: AppColors.navy),
+                              const SizedBox(height: 4),
+                              Text(
+                                context.l10n.tr('takePhoto'),
+                                style: const TextStyle(color: AppColors.navy, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          )
+                        : null,
+                  ),
+                ),
+                if (errorText != null) ...[
+                  const SizedBox(height: 4),
+                  Text(errorText!, style: const TextStyle(color: AppColors.red, fontSize: 12)),
+                ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(context.l10n.tr('cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = controller.text.trim();
+                if (name.isEmpty) return;
+                if (photoPath == null) {
+                  setDialogState(() => errorText = context.l10n.tr('photoRequired'));
+                  return;
+                }
+                final parsedAge = int.tryParse(ageController.text.trim());
+                final relation = relationshipController.text.trim();
+                final member = FamilyMember(
+                  name: name,
+                  age: parsedAge,
+                  relationship: relation.isEmpty ? null : relation,
+                  photoUrl: photoPath,
+                  id: 'MEM-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                );
+                Navigator.pop(dialogContext, member);
+              },
+              child: Text(context.l10n.tr('add')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(context.l10n.tr('cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              final name = controller.text.trim();
-              if (name.isEmpty) return;
-              final parsedAge = int.tryParse(ageController.text.trim());
-              final relation = relationshipController.text.trim();
-              final member = FamilyMember(
-                name: name,
-                age: parsedAge,
-                relationship: relation.isEmpty ? null : relation,
-                id: 'MEM-${DateTime.now().millisecondsSinceEpoch % 10000}',
-              );
-              Navigator.pop(dialogContext, member);
-            },
-            child: Text(context.l10n.tr('add')),
-          ),
-        ],
       ),
     );
 
-    controller.dispose();
-    ageController.dispose();
-    relationshipController.dispose();
+    Future.delayed(const Duration(milliseconds: 400), () {
+      controller.dispose();
+      ageController.dispose();
+      relationshipController.dispose();
+    });
 
     if (!mounted || result == null) return;
-    setState(() => members.add(result));
-    widget.onMemberAdded?.call(result);
+
+    // Upload photo and save to database
+    setState(() {}); // trigger rebuild to show loading if needed
+    try {
+      String? serverPhotoUrl;
+      if (result.photoUrl != null && result.photoUrl!.isNotEmpty) {
+        serverPhotoUrl = await ApiClient.uploadPhoto(result.photoUrl!);
+      }
+
+      final res = await ApiClient.post('/family-members/add', body: {
+        'full_name': result.name,
+        if (result.age != null) 'age': result.age,
+        if (result.relationship != null) 'relationship': result.relationship,
+        if (serverPhotoUrl != null) 'photo_url': serverPhotoUrl,
+      });
+
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final saved = jsonDecode(res.body);
+        final savedMember = FamilyMember(
+          id: saved['id']?.toString(),
+          name: saved['full_name']?.toString() ?? result.name,
+          age: saved['age'] as int?,
+          relationship: saved['relationship']?.toString(),
+          photoUrl: saved['photo_url']?.toString(),
+          detail: saved['member_code']?.toString(),
+        );
+        setState(() => members.add(savedMember));
+        widget.onMemberAdded?.call(savedMember);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${savedMember.name} added (${savedMember.detail ?? ''})'),
+              backgroundColor: AppColors.green,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } else {
+        // Fallback: add locally anyway
+        setState(() => members.add(result));
+        widget.onMemberAdded?.call(result);
+      }
+    } catch (e) {
+      debugPrint('Error saving member to DB: $e');
+      setState(() => members.add(result));
+      widget.onMemberAdded?.call(result);
+    }
   }
 
   @override
@@ -2415,11 +2562,16 @@ class _MembersScreenState extends State<MembersScreen> {
                       backgroundColor: member.isMissing
                           ? AppColors.redSoft
                           : AppColors.blueSoft,
-                      child: Icon(
-                        Icons.person_rounded,
-                        color: member.isMissing ? AppColors.red : AppColors.navy,
-                        size: 20,
-                      ),
+                      backgroundImage: member.photoUrl != null && member.photoUrl!.isNotEmpty
+                          ? NetworkImage(ApiClient.resolveUrl(member.photoUrl))
+                          : null,
+                      child: (member.photoUrl == null || member.photoUrl!.isEmpty)
+                          ? Icon(
+                              Icons.person_rounded,
+                              color: member.isMissing ? AppColors.red : AppColors.navy,
+                              size: 20,
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 12),
                     Expanded(

@@ -241,7 +241,7 @@ export class AuthService {
     return this.sign(user);
   }
 
-  private sign(user: any) {
+  private async sign(user: any) {
     const payload = {
       sub: user.id,
       role: user.role,
@@ -249,6 +249,25 @@ export class AuthService {
       phone: user.phone,
       unique_code: user.unique_code,
     };
+
+    // Check if user belongs to a family (as head or member)
+    let familyInfo: any = null;
+    const headFamily = await this.prisma.families.findFirst({
+      where: { head_user_id: user.id },
+      select: { family_code: true, family_name: true, id: true },
+    });
+    if (headFamily) {
+      familyInfo = headFamily;
+    } else {
+      const memberLink = await this.prisma.family_members.findFirst({
+        where: { user_id: user.id },
+        include: { families: { select: { family_code: true, family_name: true, id: true } } },
+      });
+      if (memberLink?.families) {
+        familyInfo = memberLink.families;
+      }
+    }
+
     return {
       access_token: this.jwt.sign(payload),
       user: {
@@ -259,6 +278,9 @@ export class AuthService {
         phone: user.phone,
         unique_code: user.unique_code,
         photo_url: user.photo_url,
+        family_code: familyInfo?.family_code,
+        family_name: familyInfo?.family_name,
+        family_id: familyInfo?.id,
       },
     };
   }

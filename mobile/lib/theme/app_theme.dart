@@ -94,10 +94,10 @@ abstract final class AppTheme {
           borderSide: const BorderSide(color: AppColors.orange, width: 1.5),
         ),
       ),
-      navigationBarTheme: const NavigationBarThemeData(
+      navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.orangeSoft,
-        labelTextStyle: WidgetStatePropertyAll(
+        indicatorColor: AppColors.orange.withOpacity(0.22),
+        labelTextStyle: const WidgetStatePropertyAll(
           TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
         ),
       ),

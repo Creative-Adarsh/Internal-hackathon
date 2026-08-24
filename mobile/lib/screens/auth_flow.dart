@@ -718,7 +718,7 @@ class _AddFamilyMembersScreenState extends State<AddFamilyMembersScreen> {
         ),
       ),
     );
-    nameController.dispose();
+    Future.delayed(const Duration(milliseconds: 400), () => nameController.dispose());
     if (!mounted || result == null) return;
     setState(
       () => index == null ? members.add(result) : members[index] = result,

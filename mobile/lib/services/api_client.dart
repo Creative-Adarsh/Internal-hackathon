@@ -11,8 +11,9 @@ class ApiClient {
     if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
     if (kIsWeb) return 'http://localhost:3000';
     try {
-      if (Platform.isAndroid) {
-        return 'http://10.0.2.2:3000';
+      if (Platform.isAndroid || Platform.isIOS) {
+        // Updated to use your computer's local IP so it works on a physical phone!
+        return 'http://10.28.22.80:3000';
       }
     } catch (_) {}
     return 'http://localhost:3000';

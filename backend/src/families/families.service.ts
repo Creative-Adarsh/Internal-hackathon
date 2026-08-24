@@ -21,6 +21,29 @@ export class FamiliesService {
     });
   }
 
+  async getMyFamily(userId: string) {
+    // First check if user is a family head
+    let family = await this.prisma.families.findFirst({
+      where: { head_user_id: userId },
+      include: { family_members: { orderBy: { created_at: 'asc' } }, users: { select: { full_name: true, unique_code: true } } },
+    });
+
+    // If not a head, check if user is linked as a family member
+    if (!family) {
+      const memberLink = await this.prisma.family_members.findFirst({
+        where: { user_id: userId },
+      });
+      if (memberLink) {
+        family = await this.prisma.families.findFirst({
+          where: { id: memberLink.family_id },
+          include: { family_members: { orderBy: { created_at: 'asc' } }, users: { select: { full_name: true, unique_code: true } } },
+        });
+      }
+    }
+
+    return family;
+  }
+
   async findOne(id: string) {
     const item = await this.prisma.families.findUnique({
       where: { id },
