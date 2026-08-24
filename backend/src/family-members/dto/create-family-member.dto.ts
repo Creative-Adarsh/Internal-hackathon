@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 
 export class CreateFamilyMemberDto {
-  @IsUUID() family_id: string;
+  @IsOptional() @IsUUID() family_id?: string;
   @IsString() @IsNotEmpty() full_name: string;
   @IsOptional() @IsInt() age?: number;
   @IsOptional() @IsIn(['male', 'female', 'other', 'unknown']) gender?: string;

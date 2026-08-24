@@ -25,6 +25,11 @@ export class FamilyMembersController {
     return this.service.create(dto);
   }
 
+  @Post('add')
+  addMember(@CurrentUser('userId') userId: string, @Body() dto: CreateFamilyMemberDto) {
+    return this.service.addMember(userId, dto);
+  }
+
   @Post('batch')
   batchCreate(@CurrentUser('userId') userId: string, @Body() dtos: CreateFamilyMemberDto[]) {
     return this.service.batchCreate(userId, dtos);

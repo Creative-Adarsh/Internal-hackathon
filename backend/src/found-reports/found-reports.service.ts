@@ -85,6 +85,22 @@ export class FoundReportsService {
           });
         }
 
+        const departmentUsers = await this.prisma.users.findMany({
+          where: { role: { in: ['lost_found', 'admin'] } },
+        });
+
+        if (departmentUsers.length > 0) {
+          await this.prisma.notifications.createMany({
+            data: departmentUsers.map((u) => ({
+              user_id: u.id,
+              match_id: match.id,
+              title: 'New Found Person Linked',
+              body: `An individual reported finding a match for missing person ${missingReport?.person_name || 'Unknown'} (${missingReport?.case_code || matched_missing_report_id}).`,
+              type: 'potential_match',
+            })),
+          });
+        }
+
         await this.prisma.case_status_history.create({
           data: {
             entity_type: 'found_report',

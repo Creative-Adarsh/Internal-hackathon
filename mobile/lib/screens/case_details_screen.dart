@@ -9,6 +9,7 @@ import '../services/case_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import 'dashboards.dart';
+import 'report_flow.dart';
 
 class CaseDetailsScreen extends StatefulWidget {
   const CaseDetailsScreen({required this.caseRecord, super.key});
@@ -402,12 +403,30 @@ class _CaseDetailsScreenState extends State<CaseDetailsScreen> {
 
           // Action Buttons
           if (!isReunited) ...[
-            PrimaryButton(
-              label: 'markAsReunited',
-              icon: Icons.check_circle_rounded,
-              onPressed: _markAsReunited,
-            ),
-            const SizedBox(height: 10),
+            if (_record.isMyReport) ...[
+              PrimaryButton(
+                label: 'markAsReunited',
+                icon: Icons.check_circle_rounded,
+                onPressed: _markAsReunited,
+              ),
+              const SizedBox(height: 10),
+            ] else ...[
+              PrimaryButton(
+                label: 'iFoundThisPerson',
+                icon: Icons.person_search_rounded,
+                onPressed: () {
+                  openScreen(
+                    context,
+                    FoundPersonScreen(
+                      matchedMissingReportId: _record.id,
+                      initialName: _record.name,
+                      initialPhotoUrl: _record.photoUrl,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
           ],
           SecondaryButton(
             label: 'shareCase',
