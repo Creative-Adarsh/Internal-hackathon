@@ -71,15 +71,6 @@ Future<void> reachRoleSelection(
   await tester.pumpAndSettle();
 }
 
-Future<void> reachRoleSelection(WidgetTester tester) async {
-  await tester.pumpWidget(const KumbhConnectApp());
-  await tester.tap(find.text('Get started'));
-  await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('Continue'));
-  await tester.tap(find.text('Continue'));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   test('all supported-language catalogs contain the same keys', () {
     expect(AppLocalizations.catalogsAreComplete, isTrue);

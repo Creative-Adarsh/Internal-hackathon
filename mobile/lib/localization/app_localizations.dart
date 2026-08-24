@@ -301,6 +301,7 @@ const _en = <String, String>{
   'editDetails': 'Edit details',
   'foundReportSubmitted': 'Found report submitted',
   'reportSubmitted': 'Report submitted',
+  'reportSubmissionFailed': 'Report submission failed. Please try again.',
   'reportSubmittedMessage':
       'The connected Lost & Found service can now process this report.',
   'caseId': 'Case ID',
@@ -559,6 +560,7 @@ const _hi = <String, String>{
   'editDetails': 'विवरण संपादित करें',
   'foundReportSubmitted': 'मिले व्यक्ति की रिपोर्ट जमा हुई',
   'reportSubmitted': 'रिपोर्ट जमा हुई',
+  'reportSubmissionFailed': 'रिपोर्ट जमा करने में विफल। कृपया पुनः प्रयास करें।',
   'reportSubmittedMessage':
       'जुड़ी खोया-पाया सेवा अब रिपोर्ट संसाधित कर सकती है।',
   'caseId': 'केस आईडी',
@@ -810,6 +812,7 @@ const _mr = <String, String>{
   'editDetails': 'तपशील संपादित करा',
   'foundReportSubmitted': 'सापडल्याचा अहवाल सादर झाला',
   'reportSubmitted': 'अहवाल सादर झाला',
+  'reportSubmissionFailed': 'अहवाल सादर करण्यात अयशस्वी. कृपया पुन्हा प्रयत्न करा.',
   'reportSubmittedMessage': 'जोडलेली सेवा आता हा अहवाल प्रक्रिया करू शकते.',
   'caseId': 'केस आयडी',
   'foundPerson': 'सापडलेली व्यक्ती',
@@ -1061,6 +1064,7 @@ const _bn = <String, String>{
   'editDetails': 'তথ্য সম্পাদনা',
   'foundReportSubmitted': 'পাওয়া ব্যক্তির রিপোর্ট জমা হয়েছে',
   'reportSubmitted': 'রিপোর্ট জমা হয়েছে',
+  'reportSubmissionFailed': 'রিপোর্ট জমা দিতে ব্যর্থ। অনুগ্রহ করে আবার চেষ্টা করুন।',
   'reportSubmittedMessage': 'যুক্ত সেবা এখন রিপোর্টটি প্রক্রিয়া করতে পারে।',
   'caseId': 'কেস আইডি',
   'foundPerson': 'পাওয়া ব্যক্তি',

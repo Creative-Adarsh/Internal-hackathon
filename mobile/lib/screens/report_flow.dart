@@ -231,7 +231,7 @@ class _ReviewReportScreenState extends State<ReviewReportScreen> {
       );
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.tr('reportSubmissionFailed') ?? 'Failed to submit')),
+        SnackBar(content: Text(context.l10n.tr('reportSubmissionFailed'))),
       );
     }
   }

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../localization/app_localizations.dart';
 import '../models/app_models.dart';
+import '../services/auth_service.dart';
 import '../services/profile_services.dart';
 import '../services/report_service.dart';
 import '../theme/app_theme.dart';
